@@ -20,7 +20,8 @@ export default defineConfig({
     exclude: ['@nexgraph/core', '@nexgraph/react'],
   },
   server: {
-    port: 5174,
+    port: 5141,
+    strictPort: true,
     open: true,
     /** Workspace deps resolve under `node_modules/@nexgraph/*`; default watcher ignores `node_modules`, so edits to core/react never trigger HMR. */
     watch: {

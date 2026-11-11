@@ -82,7 +82,7 @@ npm run dev:react-demo
 npm run dev --workspace=@nexgraph/react-demo
 ```
 
-Dev server defaults to port **5174** (`vite.config.ts`). Sample graph: tetrahedron (**`src/App.tsx`**).
+Dev server defaults to port **5141** (`vite.config.ts`). Sample graph: tetrahedron (**`src/App.tsx`**).
 
 ---
 

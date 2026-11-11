@@ -85,7 +85,7 @@ _Gaps:_ dedicated octree/worker convergence tests; optional **`collision(radius)
 
 - [x] **`NexgraphCanvas`** — lifecycle-safe **`Renderer`**, forwards **`RendererOptions`** (`parent` internal); **`autoStart`**, **`onReady`**; declarative **`dataset`** / **`graph`**; optional auto **`ForceLayout`** when topology-only JSON suggests layout (`packages/react/src/NexgraphCanvas.tsx`)
 - [x] **`peerDependencies`**: `react`, `react-dom`; ESM **`dist/`** + declarations (`npm run build --workspace=@nexgraph/react`)
-- [x] **`apps/react-demo`** — **`NexgraphCanvas`** sample (**`npm run dev:react-demo`**, port 5174)
+- [x] **`apps/react-demo`** — **`NexgraphCanvas`** sample (**`npm run dev:react-demo`**, port 5141)
 
 _Follow-ups:_ **[TODO.md](./TODO.md)** — **`useCamera`**, **`usePicking`**, **`@testing-library/react`**.
 

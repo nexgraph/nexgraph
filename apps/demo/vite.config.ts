@@ -16,7 +16,8 @@ export default defineConfig({
     exclude: ['@nexgraph/core'],
   },
   server: {
-    port: 5173,
+    port: 5140,
+    strictPort: true,
     open: true,
   },
   build: {
