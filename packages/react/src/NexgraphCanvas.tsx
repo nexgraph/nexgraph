@@ -15,8 +15,11 @@ import {
   clampVisibleLabelCount,
   MAX_VISIBLE_LABELS_UNLIMITED,
   ForceLayout,
+  applyDegreeWeightFilters,
   createForceConfigPreset,
   parseGraphAsync,
+  type ForceConfig,
+  type DrawCallback,
   type ForceLayoutPresetId,
   type GraphJsonDocument,
   type GraphStore,
@@ -46,6 +49,12 @@ export interface NexgraphCanvasHandle {
   /** Sets orbit distance from target (preserves azimuth / elevation). */
   setZoomDistance: (distance: number) => void;
   getZoomDistance: () => number;
+  /** Start force layout on the currently uploaded graph (same worker path as `graphForceLayout`). */
+  startLayout: () => void;
+  /** Stop the running force layout without changing positions. */
+  stopLayout: () => void;
+  /** Restore the positions captured at the last graph/dataset upload. */
+  resetPositions: () => void;
   /**
    * Live node position buffer from the renderer (**`nodeCount × 3`** floats, xyz…).
    * Do not mutate; **`null`** before mount / after dispose.
@@ -208,6 +217,11 @@ export type NexgraphCanvasProps = Omit<RendererOptions, 'parent'> & {
    */
   autoStart?: boolean;
   /**
+   * Per-frame draw hook registered with {@link Renderer.setDrawCallback} — use for
+   * axes grids or custom overlays without reaching into the renderer in `onReady`.
+   */
+  onDraw?: DrawCallback | null;
+  /**
    * Called once after {@link Renderer} is constructed (after {@link Renderer.start}
    * when `autoStart` is true).
    */
@@ -229,6 +243,10 @@ export type NexgraphCanvasProps = Omit<RendererOptions, 'parent'> & {
    * @defaultValue 'interoperability'
    */
   forceLayoutPreset?: ForceLayoutPresetId;
+  /** Advanced physics overrides merged into the active preset at layout start. */
+  forceConfig?: Partial<ForceConfig>;
+  /** Scales the preset's target link distance. */
+  edgeLengthMultiplier?: number;
   /**
    * Called after **`dataset`** parses successfully (typed arrays are already uploaded).
    */
@@ -242,6 +260,16 @@ export type NexgraphCanvasProps = Omit<RendererOptions, 'parent'> & {
    * Ignored while **`dataset`** is set.
    */
   graph?: NexgraphCanvasGraphProps | null;
+  /**
+   * Degree/weight visibility filters applied with core's {@link applyDegreeWeightFilters}
+   * after each graph/dataset upload — same semantics as the vanilla playground.
+   * Defaults to `Degree ≥ 1`, `Weight ≥ 1`.
+   */
+  graphFilters?: {
+    minDegree?: number;
+    minWeight?: number;
+    edgeWeights?: Float32Array | null;
+  };
   /**
    * When **`true`** and **`graph`** is applied with at least one edge, run {@link ForceLayout}
    * after upload (same worker path as topology-only **`dataset`** loads).
@@ -355,8 +383,10 @@ export const NexgraphCanvas = forwardRef<
     className,
     style,
     autoStart = true,
+    onDraw,
     onReady,
     graph,
+    graphFilters,
     graphForceLayout = false,
     onGraphLayoutTick,
     fitGraph,
@@ -365,6 +395,8 @@ export const NexgraphCanvas = forwardRef<
     onDatasetError,
     autoForceLayout,
     forceLayoutPreset,
+    forceConfig,
+    edgeLengthMultiplier,
     nodeColors,
     nodeColor,
     nodeColorData,
@@ -394,6 +426,19 @@ export const NexgraphCanvas = forwardRef<
   const hostRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<Renderer | null>(null);
   const [renderer, setRenderer] = useState<Renderer | null>(null);
+  const onDrawRef = useRef<DrawCallback | null>(null);
+
+  useEffect(() => {
+    onDrawRef.current = onDraw ?? null;
+  });
+
+  useEffect(() => {
+    if (!renderer) return;
+    renderer.setDrawCallback((gl, camera, dt) => {
+      onDrawRef.current?.(gl, camera, dt);
+    });
+    return () => renderer.setDrawCallback(null);
+  }, [renderer]);
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
 
@@ -437,6 +482,15 @@ export const NexgraphCanvas = forwardRef<
     auto: autoForceLayout !== false,
     preset: forceLayoutPreset ?? 'interoperability',
   };
+  const graphFiltersRef = useRef(graphFilters);
+  graphFiltersRef.current = graphFilters;
+  const initialPositionsRef = useRef<Float32Array | null>(null);
+  const layoutWeightsRef = useRef<Float32Array | undefined>(undefined);
+
+  const forceConfigRef = useRef(forceConfig);
+  forceConfigRef.current = forceConfig;
+  const edgeLengthRef = useRef(edgeLengthMultiplier);
+  edgeLengthRef.current = edgeLengthMultiplier;
 
   const datasetPayload = datasetPayloadForWorker(dataset);
   const forceLayoutRef = useRef<ForceLayout | null>(null);
@@ -446,6 +500,7 @@ export const NexgraphCanvas = forwardRef<
     if (!el) return;
 
     const forceLayout = new ForceLayout();
+    forceLayout.edgeLengthMultiplier = edgeLengthRef.current ?? 1;
     forceLayoutRef.current = forceLayout;
 
     const r = new Renderer({
@@ -535,12 +590,31 @@ export const NexgraphCanvas = forwardRef<
     const tick = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      renderer.camera.state.azimuth -= speed * dt;
+      renderer.camera.state.azimuth += speed * dt;
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [renderer, autoRotate, autoRotateSpeed]);
+
+  function startLayoutNow(): void {
+    const r = rendererRef.current;
+    const layout = forceLayoutRef.current;
+    if (!r || !layout || r.graph.nodeCount === 0 || r.graph.edgeCount === 0) {
+      return;
+    }
+    layout.start(
+      r.graph.positions,
+      r.graph.edgeIndices,
+      r.graph.nodeCount,
+      r.graph.edgeCount,
+      {
+        ...createForceConfigPreset(layoutOptsRef.current.preset),
+        ...forceConfigRef.current,
+      },
+      layoutWeightsRef.current,
+    );
+  }
 
   useImperativeHandle(
     ref,
@@ -554,6 +628,15 @@ export const NexgraphCanvas = forwardRef<
         r.camera.state.distance = clampOrbitDistance(distance);
       },
       getZoomDistance: () => rendererRef.current?.camera.state.distance ?? 0,
+      startLayout: () => startLayoutNow(),
+      stopLayout: () => forceLayoutRef.current?.stop(),
+      resetPositions: () => {
+        const r = rendererRef.current;
+        const snapshot = initialPositionsRef.current;
+        if (!r || !snapshot || snapshot.length !== r.graph.nodeCount * 3) return;
+        forceLayoutRef.current?.stop();
+        r.graph.updatePositions(new Float32Array(snapshot));
+      },
       getGraphPositions: () => rendererRef.current?.graph.positions ?? null,
     }),
     [],
@@ -622,6 +705,11 @@ export const NexgraphCanvas = forwardRef<
     const g = graph;
     renderer.graph.setNodes(g.positions, g.colors, g.sizes, g.labels);
     renderer.graph.setEdges(g.edges, g.edgeColors);
+    initialPositionsRef.current = g.positions.slice();
+    layoutWeightsRef.current =
+      g.edgeWeights && g.edgeWeights.length >= renderer.graph.edgeCount
+        ? g.edgeWeights
+        : undefined;
     applyNexgraphNodeColors(
       renderer.graph,
       nodeColorsRef.current,
@@ -634,6 +722,15 @@ export const NexgraphCanvas = forwardRef<
       edgeColorFnRef.current,
       edgeColorDataRef.current,
     );
+    const filters = graphFiltersRef.current;
+    if (filters) {
+      applyDegreeWeightFilters(
+        renderer.graph,
+        filters.edgeWeights ?? null,
+        filters.minDegree ?? 1,
+        filters.minWeight ?? 1,
+      );
+    }
     if (shouldFitAfterLoad) renderer.fitToData();
 
     const runGraphPhysics =
@@ -651,7 +748,10 @@ export const NexgraphCanvas = forwardRef<
         renderer.graph.edgeIndices,
         renderer.graph.nodeCount,
         renderer.graph.edgeCount,
-        createForceConfigPreset(preset),
+        {
+          ...createForceConfigPreset(preset),
+          ...forceConfigRef.current,
+        },
         weights,
       );
     }
@@ -698,6 +798,23 @@ export const NexgraphCanvas = forwardRef<
         if (result.edgeCount > 0) {
           renderer.graph.setEdges(result.edgeIndices);
         }
+        initialPositionsRef.current = renderer.graph.positions
+          .subarray(0, result.nodeCount * 3)
+          .slice();
+        layoutWeightsRef.current =
+          result.edgeWeights && result.edgeWeights.length >= result.edgeCount
+            ? result.edgeWeights
+            : undefined;
+
+        const filters = graphFiltersRef.current;
+        if (filters) {
+          applyDegreeWeightFilters(
+            renderer.graph,
+            filters.edgeWeights ?? result.edgeWeights ?? null,
+            filters.minDegree ?? 1,
+            filters.minWeight ?? 1,
+          );
+        }
 
         onDatasetLoadedRef.current?.(result);
 
@@ -718,7 +835,10 @@ export const NexgraphCanvas = forwardRef<
             renderer.graph.edgeIndices,
             renderer.graph.nodeCount,
             renderer.graph.edgeCount,
-            createForceConfigPreset(opts.preset),
+            {
+              ...createForceConfigPreset(opts.preset),
+              ...forceConfigRef.current,
+            },
             weights,
           );
         } else {

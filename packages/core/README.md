@@ -35,7 +35,7 @@ This package is **ESM-only** (`"type": "module"`). It has **no React dependency*
 | **Camera & orbit** | [`Camera`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/renderer/Camera.ts), [`OrbitControls`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/renderer/OrbitControls.ts)                                                                                                                                         |
 | **Layout**         | [`ForceLayout`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/layout/ForceLayout.ts), [`FORCE_LAYOUT_DEFAULTS`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/layout/ForceWorker.ts), [`createForceConfigPreset`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/layout/forceLayoutPresets.ts) |
 | **Ingest**         | [`parseGraphAsync`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/workers/parseGraphAsync.ts) — JSON/CSV in a worker → typed [`ParseResult`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/workers/GraphParseWorker.ts)                                                                                          |
-| **Interaction**    | [`PickingSystem`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/interaction/PickingSystem.ts) — ray picking against billboard discs                                                                                                                                                                                                 |
+| **Interaction**    | [`PickingSystem`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/interaction/PickingSystem.ts) — CPU ray-vs-sphere picking (no GPU readback) against billboard-sized nodes                                                                                                                                                                                                 |
 | **LOD / scale**    | [`LODController`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/lod/LODController.ts), helpers like [`suggestedNodeSizeMultiplierFromLayout`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/layout/autoNodeScale.ts)                                                                                             |
 
 Typical app flow:
@@ -96,6 +96,8 @@ void loadJson(
 
 - Monorepo **integration guide** (roles of packages, longer sketches): [USAGE.md](https://github.com/nexgraph/nexgraph/blob/main/docs/USAGE.md) in the repo.
 - **Vanilla reference app:** clone the repo and run `npm install && npm run dev` (demo workspace).
+- **React reference app:** `npm run dev:react-demo` (see [`apps/react-demo`](https://github.com/nexgraph/nexgraph/tree/main/apps/react-demo) and [`@nexgraph/react`](https://www.npmjs.com/package/@nexgraph/react)).
+- **Focused examples:** `examples/basic.html`, `examples/force-layout.html`, `examples/labels-picking.html`, `examples/dna-helix.html`, `examples/galaxy.html`, `examples/lorenz.html`, `examples/torus-knot.html`, `examples/hubs.html`, `examples/gpu-stress.html`, `examples/chaos-bloom.html` in either app — source in `src/examples/`.
 
 ---
 

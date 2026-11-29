@@ -30,14 +30,14 @@ Historical milestone checklist: **what has shipped**. Active backlog lives in **
 - [x] GPU edge quads (screen-space width), chunked edges, visibility masks
 - [x] Decision: GL_LINES rejected for width limits; quad impostor edges adopted
 
-_Experimental stress targets (5M / 15M edges) remain backlog items — see **[TODO.md](./TODO.md)**._
+_The vanilla demo includes synthetic presets up to 5M / 15M edges; there is no formal benchmark harness yet (tracked in **[TODO.md](./TODO.md)**)._
 
 ---
 
 ## Interaction & performance (Phases 5–7)
 
 - [x] Orbit / pan / zoom
-- [x] GPU picking (hover/select)
+- [x] CPU ray-vs-sphere picking for hover/select (`PickingSystem` / `cpuPick`), sized to match billboards. Experimental GPU ID-buffer `PickRenderer` is exported for custom renderers but is not wired into `Renderer` by default
 - [x] Frustum chunk culling, progressive edge streaming, edge budget / sampling / distance LOD
 - [x] **`ClusterLOD`** (visual clustering)
 - [x] Worker JSON/CSV **`parseGraphAsync`** + transferable buffers
@@ -83,11 +83,20 @@ _Gaps:_ dedicated octree/worker convergence tests; optional **`collision(radius)
 
 ## `@nexgraph/react` (Phase 12 — MVP)
 
-- [x] **`NexgraphCanvas`** — lifecycle-safe **`Renderer`**, forwards **`RendererOptions`** (`parent` internal); **`autoStart`**, **`onReady`**; declarative **`dataset`** / **`graph`**; optional auto **`ForceLayout`** when topology-only JSON suggests layout (`packages/react/src/NexgraphCanvas.tsx`)
+- [x] **`NexgraphCanvas`** — lifecycle-safe **`Renderer`**, forwards **`RendererOptions`** (`parent` internal); **`autoStart`**, **`onReady`**; declarative **`dataset`** / **`graph`**; optional auto **`ForceLayout`** when topology-only JSON suggests layout. Also exposes a forwarded **`ref`** handle (`zoomToFit`, `setZoomDistance`, `getZoomDistance`, `getGraphPositions`), color callbacks (**`nodeColor`**, **`linkColor`**), **`onNodeClick`**, and auto-rotate / navigation props (`packages/react/src/NexgraphCanvas.tsx`)
 - [x] **`peerDependencies`**: `react`, `react-dom`; ESM **`dist/`** + declarations (`npm run build --workspace=@nexgraph/react`)
 - [x] **`apps/react-demo`** — **`NexgraphCanvas`** sample (**`npm run dev:react-demo`**, port 5141)
 
 _Follow-ups:_ **[TODO.md](./TODO.md)** — **`useCamera`**, **`usePicking`**, **`@testing-library/react`**.
+
+---
+
+## Shared demo kit & Vercel showcase (Phase 19)
+
+- [x] **`@nexgraph/demo-kit`** workspace — single `SettingsPanel`, `DEMO_DEFAULTS`, presets/seeds, generator, figures, `EXAMPLE_CONFIG`, axes helper, stress generators, GPU meter and export helper; both apps import it instead of mirroring code.
+- [x] **Playground parity** — same panel DOM, defaults, seeded datasets, node-size policy, degree/weight masks and camera framing in core and React. `NexgraphCanvas` gained `graphFilters`, `onDraw` and `startLayout/stopLayout/resetPositions` ref methods so the React app needs no remount or imperative draw hacks.
+- [x] **Ten mirrored focused examples** — basic, force layout, labels/picking, DNA, galaxy, Lorenz, torus knot, hubs, 500k/2M-edge GPU galaxy and 500k-point chaos bloom; all read one shared config and show the same top-left frame-load meter.
+- [x] **Vercel landing page** — one `/` entry point with balanced layout, copy-to-clipboard JSON/CSV samples and core/react buttons for every example; deployed at `https://nexgraph-demos.vercel.app`.
 
 ---
 

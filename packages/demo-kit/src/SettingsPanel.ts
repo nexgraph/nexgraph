@@ -7,114 +7,190 @@ import type {
   LinkAttractionMode,
   Renderer,
 } from '@nexgraph/core';
+import { DEMO_DEFAULTS } from './defaults';
+import { SHAPES, type ShapeId } from './shapes';
 
 // ── Styles ──────────────────────────────────────────────────────────
 
 const PANEL_CSS = `
-.kx-panel {
-  position: absolute; top: 8px; right: 8px; bottom: 8px;
-  width: 280px; max-height: calc(100% - 16px);
-  overflow-y: auto; overflow-x: hidden;
-  background: rgba(10, 12, 18, 0.88);
-  border: 1px solid rgba(255,255,255,0.08);
-  border-radius: 8px;
-  font: 12px/1.5 ui-sans-serif, system-ui, sans-serif;
-  color: #c8d0d8; padding: 0;
-  z-index: 20; backdrop-filter: blur(12px);
-  scrollbar-width: thin;
+/* Palette shared with the generated field-guide HTML: teal ink on near-black, hairline rules. */
+:root {
+  --kx-bg: #070d12;
+  --kx-panel: #0d171e;
+  --kx-panel-2: #111f27;
+  --kx-line: #203640;
+  --kx-ink: #e7f0f3;
+  --kx-muted: #91a6af;
+  --kx-cyan: #59d8e8;
+  --kx-green: #6ee7b7;
+  --kx-amber: #f6c77a;
+  --kx-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --kx-sans: "Segoe UI", Arial, sans-serif;
 }
-.kx-panel::-webkit-scrollbar { width: 4px; }
-.kx-panel::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 2px; }
-.kx-section { padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+.kx-panel {
+  position: absolute; top: 10px; right: 10px; bottom: 10px;
+  width: 292px; max-height: calc(100% - 20px);
+  overflow-y: auto; overflow-x: hidden;
+  background: linear-gradient(150deg, rgba(15,27,34,.96), rgba(8,15,20,.98));
+  border: 1px solid var(--kx-line);
+  border-radius: 6px;
+  box-shadow: 0 20px 65px #0007;
+  color: var(--kx-ink);
+  font: 12px/1.5 var(--kx-sans);
+  padding: 0; z-index: 20;
+  backdrop-filter: blur(12px);
+  scrollbar-width: thin;
+  scrollbar-color: #31515b transparent;
+}
+.kx-panel::before {
+  content: 'NEXGRAPH / CONTROL';
+  position: sticky; top: 0; z-index: 2;
+  display: block; padding: 11px 14px;
+  background: linear-gradient(150deg, rgba(15,27,34,.98), rgba(8,15,20,.98));
+  border-bottom: 1px solid var(--kx-line);
+  color: var(--kx-cyan);
+  font: 10px var(--kx-mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.kx-panel::-webkit-scrollbar { width: 5px; }
+.kx-panel::-webkit-scrollbar-thumb { background: #31515b; border-radius: 3px; }
+.kx-section { padding: 12px 14px; border-bottom: 1px solid var(--kx-line); }
 .kx-section:last-child { border-bottom: none; }
 .kx-title {
-  font-size: 10px; font-weight: 600; text-transform: uppercase;
-  letter-spacing: 0.06em; color: #8090a0; margin-bottom: 8px;
+  display: flex; align-items: center; gap: 7px;
+  font: 10px var(--kx-mono); text-transform: uppercase;
+  letter-spacing: .12em; color: var(--kx-cyan);
+  margin-bottom: 10px;
 }
-.kx-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.kx-title::before {
+  content: ''; width: 3px; height: 10px; flex: none;
+  background: var(--kx-cyan); border-radius: 1px;
+}
+.kx-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
 .kx-row:last-child { margin-bottom: 0; }
-.kx-label { font-size: 11px; color: #a0aab4; flex: 1; }
-.kx-val { font-size: 11px; color: #d8e0e8; min-width: 50px; text-align: right; font-variant-numeric: tabular-nums; }
+.kx-label { font: 11px/1.4 var(--kx-sans); color: var(--kx-muted); flex: 1; }
+.kx-val {
+  font: 11px var(--kx-mono); color: var(--kx-green);
+  min-width: 50px; text-align: right; font-variant-numeric: tabular-nums;
+}
 .kx-btn {
   display: inline-flex; align-items: center; justify-content: center;
-  padding: 5px 10px; border: 1px solid rgba(255,255,255,0.12);
-  border-radius: 4px; background: rgba(255,255,255,0.05);
-  color: #c8d0d8; font-size: 11px; cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
+  padding: 5px 11px;
+  border: 1px solid #31515b;
+  border-radius: 999px;
+  background: rgba(13,23,30,.9);
+  color: #b9d3d9;
+  font: 10px var(--kx-mono);
+  cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s;
 }
-.kx-btn:hover { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.2); }
-.kx-btn.active { background: rgba(80,140,255,0.2); border-color: rgba(80,140,255,0.4); color: #90c0ff; }
-.kx-btn-group { display: flex; gap: 4px; flex-wrap: wrap; }
-.kx-range { width: 100%; accent-color: #5090e0; }
+.kx-btn:hover { background: rgba(89,216,232,.1); border-color: var(--kx-cyan); color: var(--kx-cyan); }
+.kx-btn.active {
+  background: rgba(89,216,232,.16); border-color: var(--kx-cyan); color: var(--kx-cyan);
+  box-shadow: inset 0 0 0 1px rgba(89,216,232,.12);
+}
+.kx-btn:focus-visible, .kx-url-input:focus-visible, .kx-select:focus-visible {
+  outline: 1px solid var(--kx-cyan); outline-offset: 1px;
+}
+.kx-btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
+.kx-range { width: 100%; margin: 2px 0 0; accent-color: var(--kx-cyan); cursor: pointer; }
 .kx-file-input { display: none; }
 .kx-file-label {
   display: flex; align-items: center; justify-content: center;
-  padding: 8px; border: 1px dashed rgba(255,255,255,0.15);
-  border-radius: 4px; cursor: pointer; font-size: 11px; color: #8090a0;
-  transition: border-color 0.15s, color 0.15s;
+  padding: 8px; border: 1px dashed #31515b;
+  border-radius: 4px; cursor: pointer;
+  font: 10px var(--kx-mono); color: var(--kx-muted);
+  transition: border-color .15s, color .15s, background .15s;
 }
-.kx-file-label:hover { border-color: rgba(255,255,255,0.3); color: #c0c8d0; }
+.kx-file-label:hover {
+  border-color: var(--kx-cyan); color: var(--kx-cyan);
+  background: rgba(89,216,232,.06);
+}
 .kx-url-input {
-  width: 100%; padding: 5px 8px; border: 1px solid rgba(255,255,255,0.12);
-  border-radius: 4px; background: rgba(255,255,255,0.04);
-  color: #d8e0e8; font-size: 11px; font-family: ui-monospace, monospace;
+  width: 100%; padding: 6px 9px; border: 1px solid var(--kx-line);
+  border-radius: 4px; background: var(--kx-panel);
+  color: var(--kx-ink); font: 10px var(--kx-mono);
   outline: none; box-sizing: border-box;
 }
-.kx-url-input:focus { border-color: rgba(80,140,255,0.4); }
+.kx-url-input::placeholder { color: #64808a; }
+.kx-url-input:focus { border-color: var(--kx-cyan); box-shadow: 0 0 0 2px rgba(89,216,232,.1); }
 .kx-toggle { position: relative; width: 32px; height: 18px; flex-shrink: 0; cursor: pointer; }
 .kx-toggle input { display: none; }
 .kx-toggle .track {
-  position: absolute; inset: 0; background: rgba(255,255,255,0.1);
-  border-radius: 9px; transition: background 0.2s;
+  position: absolute; inset: 0; background: #16262e;
+  border: 1px solid var(--kx-line);
+  border-radius: 9px; transition: background .2s, border-color .2s;
 }
-.kx-toggle input:checked + .track { background: rgba(80,140,255,0.5); }
+.kx-toggle input:checked + .track { background: rgba(89,216,232,.35); border-color: var(--kx-cyan); }
 .kx-toggle .thumb {
-  position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
-  background: #c8d0d8; border-radius: 50%; transition: transform 0.2s;
+  position: absolute; top: 3px; left: 3px; width: 12px; height: 12px;
+  background: var(--kx-muted); border-radius: 50%;
+  transition: transform .2s, background .2s;
 }
-.kx-toggle input:checked ~ .thumb { transform: translateX(14px); }
-.kx-status { font-size: 10px; color: #607080; padding: 4px 0; }
+.kx-toggle input:checked ~ .thumb { transform: translateX(14px); background: var(--kx-cyan); }
+.kx-status {
+  font: 10px/1.5 var(--kx-mono); color: var(--kx-muted);
+  padding: 4px 0 4px 12px; position: relative;
+}
+.kx-status::before {
+  content: ''; position: absolute; left: 0; top: 8px;
+  width: 5px; height: 5px; border-radius: 50%; background: var(--kx-green);
+}
+.kx-help { margin: 0 0 8px; color: var(--kx-muted); font-size: 11px; }
+.kx-help:last-child { margin-bottom: 0; }
+.kx-help b { color: var(--kx-ink); font-weight: 600; }
 .kx-select {
-  width: 100%; padding: 5px 8px; border: 1px solid rgba(255,255,255,0.12);
-  border-radius: 4px; background: rgba(255,255,255,0.06);
-  color: #d8e0e8; font-size: 11px; outline: none; box-sizing: border-box;
+  width: 100%; padding: 6px 9px; border: 1px solid var(--kx-line);
+  border-radius: 4px; background: var(--kx-panel);
+  color: var(--kx-ink); font: 11px var(--kx-sans);
+  outline: none; box-sizing: border-box;
 }
-.kx-select:focus { border-color: rgba(80,140,255,0.4); }
+.kx-select:focus { border-color: var(--kx-cyan); box-shadow: 0 0 0 2px rgba(89,216,232,.1); }
 .kx-details { margin-top: 10px; }
 .kx-details summary {
-  cursor: pointer; font-size: 11px; color: #909cac; user-select: none;
+  cursor: pointer; font: 10px var(--kx-mono); color: var(--kx-cyan);
+  letter-spacing: .08em; text-transform: uppercase; user-select: none;
   list-style: none;
 }
 .kx-details summary::-webkit-details-marker { display: none; }
-.kx-details summary::before {
-  content: '▸ '; display: inline-block; transition: transform 0.15s;
-}
+.kx-details summary::before { content: '▸ '; display: inline-block; transition: transform .15s; }
 .kx-details[open] summary::before { transform: rotate(90deg); }
-.kx-details .kx-inner { padding-top: 8px; }
+.kx-details .kx-inner {
+  padding: 10px 0 0 10px; margin-top: 8px;
+  border-left: 1px solid var(--kx-line);
+}
 .kx-subtitle {
-  font-size: 10px; font-weight: 600; text-transform: uppercase;
-  letter-spacing: 0.05em; color: #6a7888; margin: 14px 0 8px;
+  font: 10px var(--kx-mono); text-transform: uppercase;
+  letter-spacing: .1em; color: var(--kx-muted); margin: 14px 0 8px;
 }
 .kx-section > .kx-subtitle:first-child { margin-top: 4px; }
 .kx-loader {
   position: fixed; inset: 0; z-index: 5;
   display: flex; align-items: center; justify-content: center;
-  background: rgba(6, 8, 14, 0.65);
+  background: rgba(7,13,18,.72);
   backdrop-filter: blur(4px);
   opacity: 0; pointer-events: none;
-  transition: opacity 0.2s;
+  transition: opacity .2s;
 }
 .kx-loader.visible { opacity: 1; }
 .kx-loader-inner {
   display: flex; flex-direction: column; align-items: center; gap: 14px;
-  color: #c0c8d0; font: 13px/1.5 ui-sans-serif, system-ui, sans-serif;
+  padding: 22px 28px;
+  border: 1px solid var(--kx-line);
+  border-radius: 6px;
+  background: linear-gradient(150deg, rgba(15,27,34,.96), rgba(8,15,20,.98));
+  box-shadow: 0 20px 65px #0008;
+  color: var(--kx-ink);
+  font: 11px var(--kx-mono);
+  letter-spacing: .04em;
 }
 .kx-spinner {
   width: 32px; height: 32px;
-  border: 3px solid rgba(255,255,255,0.1);
-  border-top-color: #5090e0;
+  border: 3px solid rgba(89,216,232,.15);
+  border-top-color: var(--kx-cyan);
   border-radius: 50%;
-  animation: kx-spin 0.7s linear infinite;
+  animation: kx-spin .7s linear infinite;
 }
 @keyframes kx-spin { to { transform: rotate(360deg); } }
 `;
@@ -122,16 +198,21 @@ const PANEL_CSS = `
 // ── Types ───────────────────────────────────────────────────────────
 
 export interface DatasetPreset {
+  id: string;
   label: string;
   nodeCount: number;
   edgesPerNode: number;
+  /** Seed for the deterministic generator, shared by both playgrounds. */
+  seed: number;
 }
 
 /** How billboard radii are derived (`File` = loaded/store sizes). */
 export type NodeSizeMode = 'file' | 'degree' | 'incident_weight';
 
+/** Prepared figures also available in the React playground. */
 export interface SettingsPanelCallbacks {
   onLoadPreset: (preset: DatasetPreset) => void;
+  onLoadShape: (shape: ShapeId) => void;
   onLoadFile: (file: File) => void;
   onLoadURL: (url: string) => void;
   /** Download current graph as JSON with node positions (reload without force layout). */
@@ -202,7 +283,8 @@ export class SettingsPanel {
   private loaderTextEl: HTMLSpanElement;
   private callbacks: SettingsPanelCallbacks;
   private renderer: Renderer;
-  private nodeSizeMode: NodeSizeMode = 'file';
+  private nodeSizeMode: NodeSizeMode = DEMO_DEFAULTS.nodeSizeMode;
+  private activeShapeBtn: HTMLButtonElement | null = null;
 
   private phyIgnoreInput = false;
   private phyPresetSelect!: HTMLSelectElement;
@@ -248,7 +330,9 @@ export class SettingsPanel {
     this.loaderEl.appendChild(inner);
     document.body.appendChild(this.loaderEl);
 
+    this.buildStartHereSection();
     this.buildDataSection(presets);
+    this.buildShapesSection();
     this.buildLayoutSection();
     this.buildRendererSection();
     this.buildGraphFiltersSection();
@@ -306,6 +390,40 @@ export class SettingsPanel {
 
   // ── Sections ────────────────────────────────────────────────────
 
+  /** Short orientation for first-time visitors — kept identical in the React playground. */
+  private buildStartHereSection(): void {
+    const sec = this.section('Start here');
+    const steps: Array<[string, string]> = [
+      ['1 · Pick a graph', 'Use a preset below, drop a JSON/CSV file, or paste a URL. The 500-edge preset loads on start.'],
+      ['2 · Run layout', 'Auto Layout runs force physics in a worker. Use it when nodes have no saved positions.'],
+      ['3 · Explore', 'Drag to orbit, wheel to zoom. Sliders change node size, edges and visible labels.'],
+    ];
+    for (const [head, body] of steps) {
+      const help = el('div', 'kx-help');
+      help.innerHTML = `<b>${head}</b> — ${body}`;
+      sec.appendChild(help);
+    }
+  }
+
+  /** Prepared figures, mirrored in the React playground. */
+  private buildShapesSection(): void {
+    const sec = this.section('Shapes');
+    const group = el('div', 'kx-btn-group');
+    for (const shape of SHAPES) {
+      const btn = el('button', 'kx-btn') as HTMLButtonElement;
+      btn.textContent = `${shape.label} · ${shape.nodeCount.toLocaleString()} nodes`;
+      btn.title = `Load the ${shape.label} figure`;
+      btn.addEventListener('click', () => {
+        if (this.activeShapeBtn) this.activeShapeBtn.classList.remove('active');
+        btn.classList.add('active');
+        this.activeShapeBtn = btn;
+        this.callbacks.onLoadShape(shape.id);
+      });
+      group.appendChild(btn);
+    }
+    sec.appendChild(group);
+  }
+
   private buildDataSection(presets: DatasetPreset[]): void {
     const sec = this.section('Data');
 
@@ -313,7 +431,7 @@ export class SettingsPanel {
     const group = el('div', 'kx-btn-group');
     for (const p of presets) {
       const btn = el('button', 'kx-btn');
-      btn.textContent = p.label;
+      btn.textContent = `${p.label} · ${p.nodeCount.toLocaleString()} nodes`;
       btn.addEventListener('click', () => this.callbacks.onLoadPreset(p));
       group.appendChild(btn);
     }
@@ -418,13 +536,14 @@ export class SettingsPanel {
       );
     });
     sec.appendChild(this.phyPresetSelect);
+    this.phyPresetSelect.value = DEMO_DEFAULTS.forcePreset;
 
     this.sliderRow(
       sec,
       'Center gravity',
       0,
       3,
-      1,
+      DEMO_DEFAULTS.centerStrength,
       0.05,
       (v) => this.callbacks.onLayoutCenterStrengthChange(v),
       'd3 forceCenter strength toward (0,0,0). Default in libraries is 1; 0 disables.',
@@ -435,7 +554,7 @@ export class SettingsPanel {
       'Edge length (layout)',
       0.25,
       3,
-      1,
+      DEMO_DEFAULTS.edgeLengthMultiplier,
       0.05,
       (v) => this.callbacks.onEdgeLengthMultiplierChange(v),
     );
@@ -453,6 +572,7 @@ export class SettingsPanel {
     thetaLbl.title =
       'Opening criterion (d3 default ≈ 0.9). Lower = more accurate, slower.';
     this.phyThetaVal = el('span', 'kx-val') as HTMLSpanElement;
+    this.phyThetaVal.textContent = DEMO_DEFAULTS.physics.theta.toFixed(2);
     thetaRow.appendChild(thetaLbl);
     thetaRow.appendChild(this.phyThetaVal);
     inner.appendChild(thetaRow);
@@ -468,6 +588,7 @@ export class SettingsPanel {
       this.phyThetaVal.textContent = v.toFixed(2);
       this.callbacks.onForceLayoutAdvancedChange({ theta: v });
     });
+    this.phyThetaSlider.value = String(DEMO_DEFAULTS.physics.theta);
     inner.appendChild(this.phyThetaSlider);
 
     const dmRow = el('div', 'kx-row');
@@ -475,6 +596,7 @@ export class SettingsPanel {
     dmLbl.textContent = 'Charge distanceMin';
     dmLbl.title = 'Minimum distance² floor for repulsion (d3 default 1).';
     this.phyDistMinVal = el('span', 'kx-val') as HTMLSpanElement;
+    this.phyDistMinVal.textContent = DEMO_DEFAULTS.physics.distanceMin.toFixed(2);
     dmRow.appendChild(dmLbl);
     dmRow.appendChild(this.phyDistMinVal);
     inner.appendChild(dmRow);
@@ -490,6 +612,7 @@ export class SettingsPanel {
       this.phyDistMinVal.textContent = v.toFixed(2);
       this.callbacks.onForceLayoutAdvancedChange({ distanceMin: v });
     });
+    this.phyDistMinSlider.value = String(DEMO_DEFAULTS.physics.distanceMin);
     inner.appendChild(this.phyDistMinSlider);
 
     const scaleLblRow = el('div', 'kx-row');
@@ -516,6 +639,7 @@ export class SettingsPanel {
       });
     });
     inner.appendChild(this.phyScaleSelect);
+    this.phyScaleSelect.value = DEMO_DEFAULTS.physics.forceScaleMode;
 
     const wLblRow = el('div', 'kx-row');
     const wLbl = el('span', 'kx-label');
@@ -543,6 +667,7 @@ export class SettingsPanel {
       });
     });
     inner.appendChild(this.phyWeightSelect);
+    this.phyWeightSelect.value = DEMO_DEFAULTS.physics.edgeWeightInfluence;
 
     const linkLblRow = el('div', 'kx-row');
     const linkLbl = el('span', 'kx-label');
@@ -568,6 +693,7 @@ export class SettingsPanel {
       });
     });
     inner.appendChild(this.phyLinkSelect);
+    this.phyLinkSelect.value = DEMO_DEFAULTS.physics.linkAttractionMode;
 
     const intLblRow = el('div', 'kx-row');
     const intLbl = el('span', 'kx-label');
@@ -593,6 +719,7 @@ export class SettingsPanel {
       });
     });
     inner.appendChild(this.phyIntSelect);
+    this.phyIntSelect.value = DEMO_DEFAULTS.physics.integrationMode;
 
     const clampRow = el('div', 'kx-row');
     const clampLbl = el('span', 'kx-label');
@@ -603,7 +730,7 @@ export class SettingsPanel {
     const clampToggle = el('label', 'kx-toggle');
     this.phyClampVelInput = document.createElement('input');
     this.phyClampVelInput.type = 'checkbox';
-    this.phyClampVelInput.checked = true;
+    this.phyClampVelInput.checked = DEMO_DEFAULTS.physics.clampVelocity;
     const clampTrack = el('span', 'track');
     const clampThumb = el('span', 'thumb');
     clampToggle.appendChild(this.phyClampVelInput);
@@ -627,7 +754,7 @@ export class SettingsPanel {
     const recentToggle = el('label', 'kx-toggle');
     this.phyRecenterInput = document.createElement('input');
     this.phyRecenterInput.type = 'checkbox';
-    this.phyRecenterInput.checked = false;
+    this.phyRecenterInput.checked = DEMO_DEFAULTS.physics.recenterOnFinish;
     const recentTrack = el('span', 'track');
     const recentThumb = el('span', 'thumb');
     recentToggle.appendChild(this.phyRecenterInput);
@@ -647,8 +774,8 @@ export class SettingsPanel {
 
   private buildGraphFiltersSection(): void {
     const sec = this.section('Graph filters');
-    let minDegree = 1;
-    let minWeight = 1;
+    let minDegree = DEMO_DEFAULTS.minDegree;
+    let minWeight = DEMO_DEFAULTS.minWeight;
     const emit = (): void => {
       this.callbacks.onGraphFilterChange(minDegree, minWeight);
     };
@@ -690,17 +817,17 @@ export class SettingsPanel {
     const sec = this.section('Edges');
 
     // Visible toggle
-    this.toggleRow(sec, 'Show edges', true, (on) =>
+    this.toggleRow(sec, 'Show edges', DEMO_DEFAULTS.edgesVisible, (on) =>
       this.callbacks.onEdgesVisibleToggle(on),
     );
 
     // Budget slider
-    this.sliderRow(sec, 'Budget (0=off)', 0, 2_000_000, 0, 10_000, (v) =>
+    this.sliderRow(sec, 'Budget (0=off)', DEMO_DEFAULTS.edgeBudget, 2_000_000, 0, 10_000, (v) =>
       this.callbacks.onEdgeBudgetChange(v),
     );
 
     // Sample slider
-    this.sliderRow(sec, 'Sample (0=off)', 0, 2_000_000, 0, 10_000, (v) =>
+    this.sliderRow(sec, 'Sample (0=off)', DEMO_DEFAULTS.edgeSampleBudget, 2_000_000, 0, 10_000, (v) =>
       this.callbacks.onEdgeSampleChange(v),
     );
   }
@@ -708,11 +835,11 @@ export class SettingsPanel {
   private buildLODSection(): void {
     const sec = this.section('LOD');
 
-    this.sliderRow(sec, 'Edge draw dist (0=all)', 0, 100, 0, 1, (v) =>
+    this.sliderRow(sec, 'Edge draw dist (0=all)', DEMO_DEFAULTS.edgeMaxDistance, 100, 0, 1, (v) =>
       this.callbacks.onEdgeMaxDistChange(v),
     );
 
-    this.toggleRow(sec, 'Progressive load', true, (on) =>
+    this.toggleRow(sec, 'Progressive load', DEMO_DEFAULTS.progressive, (on) =>
       this.callbacks.onProgressiveToggle(on),
     );
   }
@@ -735,7 +862,7 @@ export class SettingsPanel {
         'Adjusts auto billboard sizing (from layout extent + node count). 1× = recommended.',
       );
       const val = el('span', 'kx-val');
-      val.textContent = '1.00×';
+      val.textContent = `${DEMO_DEFAULTS.nodeSizeBias.toFixed(2)}×`;
       row.appendChild(lbl);
       row.appendChild(val);
       sec.appendChild(row);
@@ -746,7 +873,7 @@ export class SettingsPanel {
       slider.min = '0.25';
       slider.max = '10';
       slider.step = '0.05';
-      slider.value = '1';
+      slider.value = String(DEMO_DEFAULTS.nodeSizeBias);
       slider.title =
         'Multiply the automatically chosen node scale (bbox + density).';
       this.nodeSizeBiasSlider = slider;
@@ -765,7 +892,7 @@ export class SettingsPanel {
       'Multiplies edge fragment alpha (0 = invisible lines).',
       0,
       100,
-      25,
+      DEMO_DEFAULTS.edgeOpacity * 100,
       5,
       (v) => this.callbacks.onEdgeOpacityChange(v / 100),
     );
@@ -815,7 +942,7 @@ export class SettingsPanel {
 
   private buildDisplaySection(): void {
     const sec = this.section('Display');
-    this.toggleRow(sec, 'Node labels', true, (on) =>
+    this.toggleRow(sec, 'Node labels', DEMO_DEFAULTS.labels, (on) =>
       this.callbacks.onLabelsToggle(on),
     );
     this.sliderRowCount(
@@ -824,11 +951,11 @@ export class SettingsPanel {
       'Visible nodes only, in node-index order (lower for FPS).',
       0,
       12_000,
-      500,
+      DEMO_DEFAULTS.maxVisibleLabels,
       50,
       (v) => this.callbacks.onMaxVisibleLabelsChange(v),
     );
-    this.toggleRow(sec, 'Axes grid', true, (on) =>
+    this.toggleRow(sec, 'Axes grid', DEMO_DEFAULTS.axes, (on) =>
       this.callbacks.onAxesToggle(on),
     );
   }

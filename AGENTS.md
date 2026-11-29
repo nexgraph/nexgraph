@@ -10,12 +10,14 @@ When working in this repository, **follow project norms before writing code**.
 | 2        | [docs/TODO.md](./docs/TODO.md)             | Single backlog — pick tasks from here                                              |
 | 3        | [docs/USAGE.md](./docs/USAGE.md)           | Package roles (`@nexgraph/core`, demo, `@nexgraph/react`) and integration patterns |
 | 4        | [docs/PUBLISH.md](./docs/PUBLISH.md)       | Publishing scoped packages to npm (`@nexgraph` org)                                |
-| 5        | [docs/DONE.md](./docs/DONE.md)             | What already shipped — avoid re-planning completed milestones                      |
+| 5        | [docs/DONE.md](./docs/DONE.md)             | What already shipped — avoid re-planning completed milestones      |
+| 6        | [docs/DEPLOY.md](./docs/DEPLOY.md)         | Vercel build/live-link setup for the demo pages                    |
 
 ## Repo facts
 
-- **Monorepo:** npm workspaces — `packages/core`, `packages/react` (`NexgraphCanvas` MVP), `apps/demo`.
+- **Monorepo:** npm workspaces — `packages/core`, `packages/react` (`NexgraphCanvas`), `packages/demo-kit` (shared playground controller/defaults/presets/generator/figures), `apps/demo` (vanilla), `apps/react-demo` (React).
 - **Core has no React dependency.** UI belongs in **`apps/demo`**, consumer apps, or **`@nexgraph/react`** components.
+- **Single source for demos:** never duplicate panel code, defaults or presets between apps — both playgrounds import **`@nexgraph/demo-kit`**.
 - **Rendering:** WebGL2 + TypedArrays + batched draws — see GUIDELINES “Never / Always”.
 - **Demo:** `apps/demo/src/main.ts` is the canonical vanilla wiring reference; **`apps/react-demo`** illustrates **`@nexgraph/react`**.
 

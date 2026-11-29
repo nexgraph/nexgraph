@@ -1,8 +1,29 @@
 # Nexgraph — package roles & app integration
 
-**Related docs:** [GUIDELINES.md](./GUIDELINES.md) · [DONE.md](./DONE.md) · [TODO.md](./TODO.md) · [../AGENTS.md](../AGENTS.md) · [../README.md](../README.md)
+**Related docs:** [GUIDELINES.md](./GUIDELINES.md) · [DONE.md](./DONE.md) · [TODO.md](./TODO.md) · [DEPLOY.md](./DEPLOY.md) · [../AGENTS.md](../AGENTS.md) · [../README.md](../README.md)
 
 This repo is an npm workspace monorepo. **`@nexgraph/core`** is the engine; **`@nexgraph/demo`** is the vanilla reference app; **`apps/react-demo`** is a **React + Vite** sample; **`@nexgraph/react`** ships **`NexgraphCanvas`** (see below).
+
+## Runnable examples
+
+Each demo app also hosts ten focused example pages, mirrored across core and React:
+
+| Example | Core (port 5140) | React (port 5141) |
+| ------- | ---------------- | ----------------- |
+| Typed buffers + orbit | `examples/basic.html` | `examples/basic.html` |
+| Force layout (worker) | `examples/force-layout.html` | `examples/force-layout.html` |
+| Label budget (interactive) | `examples/labels-picking.html` | `examples/labels-picking.html` |
+| DNA helix (figure) | `examples/dna-helix.html` | `examples/dna-helix.html` |
+| Spiral galaxy (figure) | `examples/galaxy.html` | `examples/galaxy.html` |
+| Lorenz attractor | `examples/lorenz.html` | `examples/lorenz.html` |
+| Torus knot | `examples/torus-knot.html` | `examples/torus-knot.html` |
+| Hub network (degree) | `examples/hubs.html` | `examples/hubs.html` |
+| GPU galaxy (500k)    | `examples/gpu-stress.html` | `examples/gpu-stress.html` |
+| Chaos bloom (500k)   | `examples/chaos-bloom.html` | `examples/chaos-bloom.html` |
+
+The **full playgrounds** (control panel, file load, presets, filters, LOD) are at `/` of each app: locally `http://localhost:5140/` and `http://localhost:5141/`, hosted at `/core/` and `/react/`.
+
+Start with `npm run dev` or `npm run dev:react-demo` and open the page under `/examples/`. The source for each example lives in `src/examples/` inside the corresponding app.
 
 ---
 
@@ -19,7 +40,7 @@ This repo is an npm workspace monorepo. **`@nexgraph/core`** is the engine; **`@
 
 ### Graph data
 
-- **`GraphStore`** — `setNodes` / `setEdges`, partial **`updatePositions`** / **`updateSizes`**, visibility masks, picking buffers.
+- **`GraphStore`** — `setNodes` / `setEdges`, partial **`updatePositions`** / **`updateSizes`**, visibility masks.
 - **`parseGraphAsync`** — Worker-based JSON/CSV ingest into **`ParseResult`** (positions, topology, optional weights, layout hints).
 
 ### Layout
@@ -30,7 +51,7 @@ This repo is an npm workspace monorepo. **`@nexgraph/core`** is the engine; **`@
 
 ### Interaction
 
-- **`PickingSystem`** — Ray-based hover/select against billboard discs.
+- **`PickingSystem`** — CPU ray-vs-sphere hover/select against billboard-sized nodes (no GPU readback). An experimental GPU ID-buffer **`PickRenderer`** is exported for custom renderers.
 
 ### Filters & utilities
 
@@ -82,7 +103,7 @@ npm run dev:react-demo
 npm run dev --workspace=@nexgraph/react-demo
 ```
 
-Dev server defaults to port **5141** (`vite.config.ts`). Sample graph: tetrahedron (**`src/App.tsx`**).
+Dev server defaults to port **5141** (`vite.config.ts`). The playground uses the **same `@nexgraph/demo-kit` workspace** as vanilla — one shared `SettingsPanel`, `DEMO_DEFAULTS`, presets, seeded generator, figures and axes helper, so every section, label, order and default matches exactly — Start here, Data, Shapes, Layout, Renderer, Graph filters, Edges, LOD, Display, Status — and the same five synthetic presets (500 / 100K / 1M / 5M / 15M) plus seven prepared figures (Cube, Ring, DNA, Galaxy, Lorenz, Torus knot, Hub network). Everything below the panel starts from the same **seeded** dataset: preset seeds are shared (`1337 / 2024 / 4242 / 9001 / 31337`) and both workers use the same mulberry32 generator, so node positions, colours and topology are byte-identical in core and React. The React playground also mirrors vanilla's bbox/density-based **auto node scale** (core's `suggestedNodeSizeMultiplierFromLayout`) multiplied by the `Node size × fit` bias, so dense presets render at the same billboard size. Clicking the already-selected preset re-runs generation, so the status never sticks on "generating". The Display section includes the same XYZ axes-grid toggle as vanilla (grid anchored at the graph centroid). Data has the same file/URL import and JSON export as vanilla, via `parseGraphAsync`; shared controls use the same defaults (node size 1×, edge opacity 0.25, 500 labels, edge budget/sample/distance off, progressive on, axes on). The degree filter and LOD controls apply live (`src/App.tsx`). `mountGpuMeter()` from `@nexgraph/demo-kit` adds the same wide frame-load sparkline to both playgrounds and all example pages (top-left on every page), including the GPU name from `WEBGL_debug_renderer_info` when exposed; it is a proxy (frame time vs a 60 fps budget), not an OS-level GPU reading. All focused examples read camera elevation, zoom, edge opacity, rotation speed and node sizing from `EXAMPLE_CONFIG` in `@nexgraph/demo-kit` — no more hand-copied numbers. `Renderer` now only forces `position: relative` on a genuinely static parent, so a CSS `position: fixed` `#stage` keeps its full-viewport canvas in both flavors.
 
 ---
 
@@ -92,7 +113,7 @@ Dev server defaults to port **5141** (`vite.config.ts`). Sample graph: tetrahedr
 
 ### Current state (MVP)
 
-- **`NexgraphCanvas`** — Creates **`Renderer`** with `parent` set to an internal full-size `div`; **`dispose()`** on unmount. Forwards **`RendererOptions`** except **`parent`**; after mount, props stay applied (**`edgeOpacity`**, **`nodeSizeMultiplier`**, **`maxVisibleLabels`**, **`pixelRatioCap`**, **`showOverlay`**, **`lod`**). **`contextOptions`** apply only when the WebGL context is created — change them by remounting (React **`key`** on **`NexgraphCanvas`**). **`autoStart`** (default `true`) controls **`renderer.start()`**. Optional **`dataset`** (JSON text or object) is parsed with **`parseGraphAsync`** (`'json'`); topology-only results run **`ForceLayout`** automatically unless **`autoForceLayout`** is false. Typed buffers use **`graph`**. Imperative access via **`onReady(renderer)`**.
+- **`NexgraphCanvas`** — Creates **`Renderer`** with `parent` set to an internal full-size `div`; **`dispose()`** on unmount. Forwards **`RendererOptions`** except **`parent`**; after mount, props stay applied (presentation options such as **`edgeOpacity`**, **`nodeOpacity`**, **`nodeSizeMultiplier`**, **`maxVisibleLabels`**, **`pixelRatioCap`**, **`showOverlay`**, **`lod`**, plus **`zoomDistance`**, **`autoRotate`** / **`autoRotateSpeed`**, **`enableNavigationControls`**). **`contextOptions`** apply only when the WebGL context is created — change them by remounting (React **`key`** on **`NexgraphCanvas`**). **`autoStart`** (default `true`) controls **`renderer.start()`**. Optional **`dataset`** (JSON text or object) is parsed with **`parseGraphAsync`** (`'json'`); topology-only results run **`ForceLayout`** automatically unless **`autoForceLayout`** is false, with **`forceLayoutPreset`** and **`onDatasetLoaded` / `onDatasetError`**. Typed buffers use **`graph`** (+ **`graphForceLayout`**, **`onGraphLayoutTick`**, **`fitGraph`**); callbacks include **`nodeColor` / `linkColor`** and **`onNodeClick`**. Imperative access via **`onReady(renderer)`** or the forwarded **`ref`** (**`NexgraphCanvasHandle`**: `zoomToFit`, `setZoomDistance`, `getZoomDistance`, `getGraphPositions`).
 
 Build output: **`npm run build --workspace=@nexgraph/react`** → **`dist/`** (ESM + `.d.ts`). **`peerDependencies`**: **`react`**, **`react-dom`** (^18 / ^19).
 
@@ -102,7 +123,7 @@ Build output: **`npm run build --workspace=@nexgraph/react`** → **`dist/`** (E
 | ---------------------------------- | --------------------------------------------------------------------------------------------------- |
 | **`useCamera`** / **`usePicking`** | Narrow hooks around **`renderer.camera`** / **`renderer.picking`**                                  |
 | **`useForceLayout`**               | Wrap **`ForceLayout`**: start/stop from effects; expose running state + callbacks.                  |
-| **`apps/react-demo`**              | Shipped minimal **Vite + React** sample — extend with **`ForceLayout`**, file load, etc., as needed |
+| **`apps/react-demo`**              | Vite + React playground importing the shared **`@nexgraph/demo-kit`** workspace, with all callbacks forwarded to `NexgraphCanvas`; same panel, defaults, worker-generated presets, labels, order and values |
 | **Tests**                          | **`@testing-library/react`** smoke tests                                                            |
 
 Heavy logic stays in **`@nexgraph/core`**.

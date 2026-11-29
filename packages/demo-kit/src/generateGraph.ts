@@ -1,3 +1,15 @@
+/** Deterministic PRNG (mulberry32) — both playgrounds generate byte-identical datasets. */
+export function makeRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 export interface GraphData {
   positions: Float32Array;
   colors: Uint8Array;
@@ -13,7 +25,9 @@ export interface GraphData {
 export function generateBoxCloud(
   count: number,
   radius: number,
+  seed = 0,
 ): { positions: Float32Array; colors: Uint8Array; sizes: Float32Array } {
+  const random = makeRandom(seed);
   const positions = new Float32Array(count * 3);
   const colors = new Uint8Array(count * 4);
   const sizes = new Float32Array(count);
@@ -21,9 +35,9 @@ export function generateBoxCloud(
   const inv = 1 / Math.max(radius, 1e-6);
 
   for (let i = 0; i < count; i++) {
-    const x = (2 * Math.random() - 1) * radius;
-    const y = (2 * Math.random() - 1) * radius;
-    const z = (2 * Math.random() - 1) * radius;
+    const x = (2 * random() - 1) * radius;
+    const y = (2 * random() - 1) * radius;
+    const z = (2 * random() - 1) * radius;
 
     const o3 = i * 3;
     positions[o3] = x;
@@ -39,7 +53,7 @@ export function generateBoxCloud(
     colors[o4 + 2] = cb;
     colors[o4 + 3] = 255;
 
-    sizes[i] = (0.04 + Math.random() * 0.06) * 10;
+    sizes[i] = (0.04 + random() * 0.06) * 10;
   }
 
   return { positions, colors, sizes };
@@ -57,8 +71,9 @@ export function generateRandomGraph(
   nodeCount: number,
   radius: number,
   edgesPerNode: number,
+  seed = 0,
 ): GraphData {
-  const { positions, colors, sizes } = generateBoxCloud(nodeCount, radius);
+  const { positions, colors, sizes } = generateBoxCloud(nodeCount, radius, seed);
 
   // Spatial hash grid for neighbor lookup
   const divisions = 16;
@@ -158,6 +173,7 @@ export function generateGraphAsync(
   nodeCount: number,
   radius: number,
   edgesPerNode: number,
+  seed = 0,
 ): Promise<GraphData & { elapsedMs: number }> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(
@@ -172,7 +188,7 @@ export function generateGraphAsync(
       worker.terminate();
       reject(new Error(err.message));
     };
-    worker.postMessage({ nodeCount, radius, edgesPerNode });
+    worker.postMessage({ nodeCount, radius, edgesPerNode, seed });
   });
 }
 

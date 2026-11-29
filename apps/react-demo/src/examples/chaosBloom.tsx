@@ -1,0 +1,42 @@
+import { useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { NexgraphCanvas } from '@nexgraph/react';
+import {
+  EXAMPLE_CONFIG,
+  generateBloomGraph,
+  mountGpuMeter,
+} from '@nexgraph/demo-kit';
+
+mountGpuMeter();
+
+const config = EXAMPLE_CONFIG.bloom;
+
+export function App() {
+  const [graph] = useState(() => generateBloomGraph(config));
+
+  return (
+    <NexgraphCanvas
+      graph={{
+        positions: graph.positions,
+        edges: graph.edgeIndices,
+        colors: graph.colors,
+        sizes: graph.sizes,
+      }}
+      fitGraph={false}
+      zoomDistance={config.zoomDistance}
+      edgeOpacity={config.edgeOpacity}
+      nodeSizeMultiplier={config.nodeSizeMultiplier ?? 1}
+      autoRotate
+      autoRotateSpeed={config.autoRotateSpeed}
+      onReady={(renderer) => {
+        renderer.camera.state.elevation = config.elevation ?? 0;
+        const status = document.getElementById('ex-status');
+        if (status) {
+          status.textContent = `${(graph.positions.length / 3).toLocaleString()} points · ${(graph.edgeIndices.length / 2).toLocaleString()} edges`;
+        }
+      }}
+    />
+  );
+}
+
+createRoot(document.getElementById('stage')!).render(<App />);

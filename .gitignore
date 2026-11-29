@@ -1,5 +1,8 @@
 node_modules
 dist
+out
+.vercel
 *.log
 .DS_Store
 .vite
+.env*

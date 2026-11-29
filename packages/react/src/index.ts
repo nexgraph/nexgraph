@@ -18,6 +18,7 @@ export {
 export type {
   ParseResult,
   ForceLayoutPresetId,
+  ForceConfig,
   GraphJsonDocument,
   GraphJsonNode,
   GraphJsonEdge,

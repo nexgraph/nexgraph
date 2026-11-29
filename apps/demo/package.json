@@ -18,6 +18,7 @@
     "ts": "tsc --noEmit"
   },
   "dependencies": {
-    "@nexgraph/core": "file:../../packages/core"
+    "@nexgraph/core": "file:../../packages/core",
+    "@nexgraph/demo-kit": "file:../../packages/demo-kit"
   }
 }

@@ -45,7 +45,7 @@ Then rebuild and publish as above. Commit/tag according to your repo workflow.
 ## Notes
 
 - Scoped packages must use **`--access public`** unless the package is private on a paid plan.
-- **`@nexgraph/react`** depends on **`@nexgraph/core`** at **`^0.1.0`** — bump both versions together when you ship breaking core API changes.
+- **`@nexgraph/react`** depends on **`@nexgraph/core`** at **`^0.1.3`** — bump both versions together when you ship breaking core API changes.
 
 ## Provenance (optional)
 

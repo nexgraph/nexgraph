@@ -3,10 +3,7 @@ import {
   parseGraphAsync,
   ForceLayout,
   applyDegreeWeightFilters,
-  FORCE_LAYOUT_DEFAULTS,
   createForceConfigPreset,
-  clampPresentationScale,
-  suggestedNodeSizeMultiplierFromLayout,
   type EdgeWeightInfluence,
   type ForceConfig,
   type ForceLayoutPresetId,
@@ -14,48 +11,52 @@ import {
   type IntegrationMode,
   type LinkAttractionMode,
 } from '@nexgraph/core';
-import { AxesGrid } from './demo/AxesGrid';
-import { generateGraphAsync } from './demo/generateGraph';
 import {
-  buildPositionedGraphJson,
-  triggerGraphJsonDownload,
-} from './demo/exportGraphJson';
-import {
+  AxesGrid,
+  DEMO_DEFAULTS,
+  PRESETS,
   SettingsPanel,
+  buildPositionedGraphJson,
+  generateGraphAsync,
+  mountGpuMeter,
+  nodeSizeMultiplierFor,
+  shapeGraph,
+  shapeLabel,
+  triggerGraphJsonDownload,
   type DatasetPreset,
+  type ExampleGraph,
   type NodeSizeMode,
-} from './demo/SettingsPanel';
+  type ShapeId,
+} from '@nexgraph/demo-kit';
 
 // ── Bootstrap ───────────────────────────────────────────────────────
 
 const root = document.getElementById('app');
 if (!root) throw new Error('#app element not found');
+mountGpuMeter();
 
 const renderer = new Renderer({
   parent: root,
-  nodeSizeMultiplier: 1,
-  edgeOpacity: 0.25,
+  nodeSizeMultiplier: DEMO_DEFAULTS.nodeSizeBias,
+  edgeOpacity: DEMO_DEFAULTS.edgeOpacity,
 });
 
-/** Last auto-derived multiplier from bbox + density (before UI bias). */
-let cachedAutoNodeMultiplier = 1;
-/** “Node size × fit” slider — multiplied into {@link cachedAutoNodeMultiplier}. */
-let nodeSizeUserBias = 1;
+/** “Node size × fit” slider — multiplied into the shared auto suggestion. */
+let nodeSizeUserBias = DEMO_DEFAULTS.nodeSizeBias;
 
 function applyRendererNodeSizeFromAuto(): void {
-  renderer.nodeSizeMultiplier = clampPresentationScale(
-    cachedAutoNodeMultiplier * nodeSizeUserBias,
+  const n = renderer.graph.nodeCount;
+  if (n <= 0) return;
+  renderer.nodeSizeMultiplier = nodeSizeMultiplierFor(
+    {
+      positions: renderer.graph.positions.subarray(0, n * 3),
+      sizes: renderer.graph.sizes.subarray(0, n),
+    },
+    nodeSizeUserBias,
   );
 }
 
 function refreshAutoNodeScale(): void {
-  const n = renderer.graph.nodeCount;
-  if (n <= 0) return;
-  cachedAutoNodeMultiplier = suggestedNodeSizeMultiplierFromLayout(
-    renderer.graph.positions,
-    n,
-    renderer.graph.sizes.subarray(0, n),
-  );
   applyRendererNodeSizeFromAuto();
 }
 
@@ -119,7 +120,7 @@ let filterMinWeight = 1;
 /** Radii last loaded from file/generator (restored when Size nodes by = File). */
 let loadedSizesScratch = new Float32Array(0);
 let derivedSizesScratch = new Float32Array(0);
-let nodeSizeMode: NodeSizeMode = 'file';
+let nodeSizeMode: NodeSizeMode = DEMO_DEFAULTS.nodeSizeMode;
 
 function ensureLoadedScratch(n: number): void {
   if (loadedSizesScratch.length < n) loadedSizesScratch = new Float32Array(n);
@@ -223,22 +224,22 @@ function ensureLayoutSmoothBuffers(nodeCount: number): void {
   }
 }
 /** `forceCenter`-style pull toward origin (d3 default 1). */
-let layoutCenterStrength = 1;
+let layoutCenterStrength = DEMO_DEFAULTS.centerStrength;
 
-let layoutPresetId: ForceLayoutPresetId = 'interoperability';
+let layoutPresetId: ForceLayoutPresetId = DEMO_DEFAULTS.forcePreset;
 
-let advancedTheta = FORCE_LAYOUT_DEFAULTS.theta;
-let advancedDistanceMin = FORCE_LAYOUT_DEFAULTS.distanceMin;
+let advancedTheta = DEMO_DEFAULTS.physics.theta;
+let advancedDistanceMin = DEMO_DEFAULTS.physics.distanceMin;
 let advancedForceScaleMode: ForceScaleMode =
-  FORCE_LAYOUT_DEFAULTS.forceScaleMode;
+  DEMO_DEFAULTS.physics.forceScaleMode;
 let advancedEdgeWeightInfluence: EdgeWeightInfluence =
-  FORCE_LAYOUT_DEFAULTS.edgeWeightInfluence;
+  DEMO_DEFAULTS.physics.edgeWeightInfluence;
 let advancedLinkAttractionMode: LinkAttractionMode =
-  FORCE_LAYOUT_DEFAULTS.linkAttractionMode;
+  DEMO_DEFAULTS.physics.linkAttractionMode;
 let advancedIntegrationMode: IntegrationMode =
-  FORCE_LAYOUT_DEFAULTS.integrationMode;
-let advancedClampVelocity = FORCE_LAYOUT_DEFAULTS.clampVelocity;
-let advancedRecenterOnFinish = FORCE_LAYOUT_DEFAULTS.recenterOnFinish;
+  DEMO_DEFAULTS.physics.integrationMode;
+let advancedClampVelocity = DEMO_DEFAULTS.physics.clampVelocity;
+let advancedRecenterOnFinish = DEMO_DEFAULTS.physics.recenterOnFinish;
 
 function layoutPhysicsConfig(): Partial<ForceConfig> {
   return {
@@ -285,7 +286,7 @@ function stablePhysicsFingerprint(): string {
     recenterOnFinish: advancedRecenterOnFinish,
     centerStrength: layoutCenterStrength,
     edgeLenMul: clampEdgeLenMul(forceLayout.edgeLengthMultiplier),
-    baseLinkDistance: FORCE_LAYOUT_DEFAULTS.linkDistance,
+    baseLinkDistance: DEMO_DEFAULTS.physics.linkDistance,
     edgeWeightsLen: weightsLen,
     nodeCount: renderer.graph.nodeCount,
     edgeCount: ec,
@@ -362,20 +363,20 @@ let panel!: SettingsPanel;
 function applyPresetToUi(id: ForceLayoutPresetId): void {
   layoutPresetId = id;
   const pr = createForceConfigPreset(id);
-  advancedTheta = FORCE_LAYOUT_DEFAULTS.theta;
-  advancedDistanceMin = FORCE_LAYOUT_DEFAULTS.distanceMin;
+  advancedTheta = DEMO_DEFAULTS.physics.theta;
+  advancedDistanceMin = DEMO_DEFAULTS.physics.distanceMin;
   advancedForceScaleMode =
-    pr.forceScaleMode ?? FORCE_LAYOUT_DEFAULTS.forceScaleMode;
+    pr.forceScaleMode ?? DEMO_DEFAULTS.physics.forceScaleMode;
   advancedEdgeWeightInfluence =
-    pr.edgeWeightInfluence ?? FORCE_LAYOUT_DEFAULTS.edgeWeightInfluence;
+    pr.edgeWeightInfluence ?? DEMO_DEFAULTS.physics.edgeWeightInfluence;
   advancedLinkAttractionMode =
-    pr.linkAttractionMode ?? FORCE_LAYOUT_DEFAULTS.linkAttractionMode;
+    pr.linkAttractionMode ?? DEMO_DEFAULTS.physics.linkAttractionMode;
   advancedIntegrationMode =
-    pr.integrationMode ?? FORCE_LAYOUT_DEFAULTS.integrationMode;
+    pr.integrationMode ?? DEMO_DEFAULTS.physics.integrationMode;
   advancedClampVelocity =
-    pr.clampVelocity ?? FORCE_LAYOUT_DEFAULTS.clampVelocity;
+    pr.clampVelocity ?? DEMO_DEFAULTS.physics.clampVelocity;
   advancedRecenterOnFinish =
-    pr.recenterOnFinish ?? FORCE_LAYOUT_DEFAULTS.recenterOnFinish;
+    pr.recenterOnFinish ?? DEMO_DEFAULTS.physics.recenterOnFinish;
   panel.syncForcePhysicsControls({
     presetId: id,
     theta: advancedTheta,
@@ -423,14 +424,6 @@ forceLayout.onStabilized = (positions, iteration) => {
 
 // ── Presets ──────────────────────────────────────────────────────────
 
-const PRESETS: DatasetPreset[] = [
-  { label: '500', nodeCount: 100, edgesPerNode: 2 },
-  { label: '100K', nodeCount: 20_000, edgesPerNode: 5 },
-  { label: '1M', nodeCount: 100_000, edgesPerNode: 5 },
-  { label: '5M', nodeCount: 250_000, edgesPerNode: 10 },
-  { label: '15M', nodeCount: 500_000, edgesPerNode: 15 },
-];
-
 async function loadPreset(preset: DatasetPreset): Promise<void> {
   panel.showLoader(`Generating ${preset.label} edges...`);
   renderer.lod.resetProgressive();
@@ -441,6 +434,7 @@ async function loadPreset(preset: DatasetPreset): Promise<void> {
       preset.nodeCount,
       8,
       preset.edgesPerNode,
+      preset.seed ?? 0,
     );
 
     renderer.graph.setNodes(
@@ -578,11 +572,34 @@ async function loadURL(url: string): Promise<void> {
 
 // ── Settings Panel ──────────────────────────────────────────────────
 
+function loadShape(id: ShapeId): void {
+  const graph: ExampleGraph | null = shapeGraph(id);
+  if (!graph) return;
+
+  stopLayoutForNewDataset();
+  renderer.lod.resetProgressive();
+  renderer.graph.setNodes(
+    graph.positions,
+    (graph as { colors?: Uint8Array }).colors,
+    (graph as { sizes?: Float32Array }).sizes,
+    graph.labels.length ? graph.labels : undefined,
+  );
+  renderer.graph.setEdges(graph.edgeIndices);
+  captureDatasetInitialPositions();
+  refreshAutoNodeScale();
+  renderer.fitToData();
+  const label = shapeLabel(id);
+  panel.setStatus(
+    `${label} · ${graph.positions.length / 3} nodes · ${graph.edgeIndices.length / 2} edges`,
+  );
+}
+
 panel = new SettingsPanel(
   root,
   renderer,
   {
     onLoadPreset: (p) => void loadPreset(p),
+    onLoadShape: (id) => loadShape(id),
     onLoadFile: (f) => void loadFile(f),
     onLoadURL: (u) => void loadURL(u),
     onExportGraphJson: () => {
@@ -715,7 +732,7 @@ panel = new SettingsPanel(
       }
       if (forceLayout.running) {
         forceLayout.configure({
-          linkDistance: FORCE_LAYOUT_DEFAULTS.linkDistance,
+          linkDistance: DEMO_DEFAULTS.physics.linkDistance,
         });
         invalidateLayoutConvergenceState();
         return;

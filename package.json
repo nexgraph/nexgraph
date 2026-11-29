@@ -11,6 +11,9 @@
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "build:core": "npm run build --workspace=@nexgraph/core",
+    "build:vercel": "node scripts/build-vercel.mjs",
+    "deploy": "vercel deploy --prod",
+    "deploy:preview": "vercel deploy",
     "ci": "npm run ts && npm run lint && npm run test",
     "dev": "npm run dev --workspace=@nexgraph/demo",
     "dev:demo": "npm run dev --workspace=@nexgraph/demo",
@@ -24,9 +27,9 @@
     "ts": "npm run ts --workspaces --if-present"
   },
   "devDependencies": {
-    "prettier": "3.8.3",
-    "rimraf": "6.1.3",
+    "prettier": "3.10.1",
+    "rimraf": "6.1.4",
     "typescript": "6.0.3",
-    "vite": "8.0.11"
+    "vite": "8.4.0"
   }
 }

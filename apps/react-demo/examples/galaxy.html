@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nexgraph · react · galaxy</title>
+    <style>
+:root {
+  color-scheme: dark;
+  --ex-bg: #070d12;
+  --ex-line: #203640;
+  --ex-ink: #e7f0f3;
+  --ex-muted: #91a6af;
+  --ex-cyan: #59d8e8;
+  --ex-green: #6ee7b7;
+  --ex-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --ex-sans: "Segoe UI", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 75% 0%, #12303a 0, transparent 38%), var(--ex-bg);
+  color: var(--ex-ink);
+  font: 13px/1.55 var(--ex-sans);
+}
+#stage { position: fixed; inset: 0; }
+.ex-top {
+  position: fixed; top: 0; left: 0; right: 0;
+  display: flex; justify-content: space-between; gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--ex-line);
+  font: 10px var(--ex-mono);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--ex-muted);
+  pointer-events: none;
+}
+.ex-mark { color: var(--ex-cyan); }
+.ex-pill {
+  border: 1px solid #31515b;
+  border-radius: 999px;
+  padding: 3px 9px;
+  color: #b9d3d9;
+}
+.ex-info {
+  position: fixed; left: 16px; bottom: 16px;
+  max-width: 350px;
+  padding: 14px 16px;
+  background: linear-gradient(150deg, rgba(15,27,34,.96), rgba(8,15,20,.98));
+  border: 1px solid var(--ex-line);
+  border-radius: 6px;
+  box-shadow: 0 20px 65px #0007;
+  pointer-events: none;
+}
+.ex-info b {
+  display: block;
+  color: var(--ex-cyan);
+  font: 11px var(--ex-mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.ex-info p { margin: 0 0 8px; color: #b7c8ce; font-size: 12px; }
+.ex-info p:last-child { margin-bottom: 0; }
+.ex-info code { font: 11px var(--ex-mono); color: var(--ex-green); }
+.ex-hint { font: 10px var(--ex-mono) !important; color: var(--ex-muted) !important; }
+.ex-status { font: 11px var(--ex-mono) !important; color: var(--ex-green) !important; min-height: 1em; }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <header class="ex-top">
+      <span class="ex-mark">Nexgraph / react</span>
+      <span class="ex-pill">05 · galaxy</span>
+    </header>
+    <aside class="ex-info">
+      <b>Four spiral arms, 1,800 stars</b>
+      <p>
+        The galaxy figure through <code>NexgraphCanvas</code> — same buffers,
+        same camera, same spin, declarative props.
+      </p>
+      <p class="ex-hint">drag = orbit · wheel = zoom · let it spin</p>
+      <p class="ex-status" id="ex-status"></p>
+    </aside>
+    <script type="module" src="/src/examples/galaxy.tsx"></script>
+  </body>
+</html>

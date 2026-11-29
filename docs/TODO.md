@@ -25,6 +25,10 @@
 - [ ] Unit tests for **`ForceWorker`** / octree / convergence harness (deterministic without flaky browser timing)
 - [ ] Optional **`collision(radius)`** overlap force
 
+### Benchmarking
+
+- [ ] **Benchmark harness** — reproducible large-graph perf measurements (the vanilla demo has synthetic 5M / 15M-edge presets, but no measured baseline or automated harness).
+
 ### Coverage snapshot
 
 Existing partial suites: `GraphStore`, `LODController`, `ClusterLOD`, `ChunkIndex`, `edgeWeightFactors`, `forceLayoutPresets`, layout helpers, `vec3`/`mat4`. Expand where touches occur.
@@ -99,4 +103,4 @@ _(Design decisions — resolve during tuning / dogfooding.)_
 
 ## Completed milestones
 
-Active backlog items live above. Shipped work (including **`@nexgraph/react`** MVP) → **[DONE.md](./DONE.md)**.
+Active backlog items live above. Shipped work (including **`@nexgraph/react`** MVP and the shared **`@nexgraph/demo-kit`** showcase) → **[DONE.md](./DONE.md)**.

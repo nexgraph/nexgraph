@@ -110,7 +110,7 @@ Prefer pinned or carefully ranged versions per workspace norms. After dependency
 
 - **TypedArrays** for geometry/topology owned by **`GraphStore`**
 - **Batched** instancing / chunked draws — minimize draw calls
-- **GPU-first** picking (offscreen ID buffer), not raycasts against JS scene objects
+- **CPU ray-vs-sphere** picking over flat TypedArrays (no per-entity JS objects, no `readPixels` stall). An offscreen GPU ID-buffer `PickRenderer` exists as an experimental export for custom renderers, but it is **not** the default path used by `Renderer`
 - Minimize **allocations** in the animation/layout tick paths
 
 ---

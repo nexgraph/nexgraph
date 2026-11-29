@@ -225,7 +225,7 @@ export class Renderer {
     this.selectionHighlight = options.selectionHighlight !== false;
     this.parent = options.parent;
 
-    if (!this.parent.style.position) {
+    if (getComputedStyle(this.parent).position === 'static') {
       this.parent.style.position = 'relative';
     }
 

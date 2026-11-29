@@ -25,9 +25,12 @@ export function parseGraphAsync(
   workerUrl?: URL,
 ): Promise<ParseResult> {
   return new Promise((resolve, reject) => {
-    const url = workerUrl ?? new URL('./GraphParseWorker.js', import.meta.url);
-
-    const worker = new Worker(url, { type: 'module' });
+    // Keep the URL inline so Vite recognizes the worker and bundles/transpiles it.
+    const worker = workerUrl
+      ? new Worker(workerUrl, { type: 'module' })
+      : new Worker(new URL('./GraphParseWorker.js', import.meta.url), {
+          type: 'module',
+        });
 
     worker.onmessage = (e: MessageEvent<WorkerResponse>) => {
       worker.terminate();

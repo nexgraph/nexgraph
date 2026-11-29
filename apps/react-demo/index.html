@@ -5,27 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Nexgraph — React demo</title>
     <style>
-      :root {
-        color-scheme: dark;
-      }
-      html,
-      body {
+      :root { color-scheme: dark; }
+      html, body {
         margin: 0;
         padding: 0;
         height: 100%;
         background: #0a0c10;
         color: #d8e0e8;
-        font-family:
-          ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
         overflow: hidden;
       }
-      #root {
-        position: fixed;
-        inset: 0;
-        width: 100vw;
-        height: 100vh;
-        overflow: hidden;
-      }
+      #app { position: fixed; inset: 0; width: 100vw; height: 100vh; overflow: hidden; }
       .hint {
         position: absolute;
         left: 8px;
@@ -42,7 +32,9 @@
     </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="app">
+      <div class="hint">drag = orbit | shift+drag / right-drag = pan | wheel = zoom</div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -32,11 +32,12 @@ Same as core: **`WebGL2`** and a bundler that resolves **workers** for parsing/l
 
 The primary export is **`NexgraphCanvas`** — a full-size canvas inside a positioned container `div`.
 
-- **Props** mirror **[`RendererOptions`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/renderer/Renderer.ts)** from core (e.g. `edgeOpacity`, `nodeSizeMultiplier`, `maxVisibleLabels`, `lod`, `backgroundColor`), except **`parent`** (internal).
+- **Props** mirror **[`RendererOptions`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/renderer/Renderer.ts)** from core (e.g. `edgeOpacity`, `nodeSizeMultiplier`, `maxVisibleLabels`, `lod`, `backgroundColor`), except **`parent`** (internal). **`graphFilters`** applies core's `applyDegreeWeightFilters` after every graph/dataset upload, so isolated nodes and weak edges are hidden exactly as in vanilla. Demo sizing policy lives in `@nexgraph/demo-kit`'s shared `nodeSizeMultiplierFor(graph, bias)`.
 - **`dataset`**: JSON **string** or serializable **[`GraphJsonDocument`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/workers/GraphParseWorker.ts)** — parsed with **`parseGraphAsync('json', …)`**. Topology-only graphs can trigger **`autoForceLayout`** (default `true`).
 - **`graph`**: typed buffers (`positions`, `edges`, optional colors/sizes/labels) when you already have **`Float32Array`** / **`Uint32Array`** data. Ignored while **`dataset`** is set.
+- **`onDraw(gl, camera, dt)`**: per-frame overlay hook registered with `Renderer.setDrawCallback` — use it for axes grids or custom passes instead of reaching into `onReady`.
 - **`onReady(renderer)`**: imperative access to **`Renderer`** (picking, camera, `fitToData`, etc.).
-- **`ref`**: **[`NexgraphCanvasHandle`](https://github.com/nexgraph/nexgraph/blob/main/packages/react/src/NexgraphCanvas.tsx)** — `zoomToFit()`, `setZoomDistance`, `getGraphPositions()`, etc.
+- **`ref`**: **[`NexgraphCanvasHandle`](https://github.com/nexgraph/nexgraph/blob/main/packages/react/src/NexgraphCanvas.tsx)** — `zoomToFit()`, `setZoomDistance()`, `getZoomDistance()`, `startLayout()`, `stopLayout()`, `resetPositions()`, `getGraphPositions()`.
 
 **Note:** **`contextOptions`** only apply when the WebGL context is created. To change them, remount the component (e.g. React **`key`**).
 
@@ -118,6 +119,7 @@ export function RingGraph() {
 
 - Full package roles and vanilla integration: [USAGE.md](https://github.com/nexgraph/nexgraph/blob/main/docs/USAGE.md).
 - **React + Vite sample** in the repo: `npm run dev:react-demo` from the monorepo root (see [**apps/react-demo**](https://github.com/nexgraph/nexgraph/tree/main/apps/react-demo)).
+- **Focused examples:** `examples/basic.html`, `examples/force-layout.html`, `examples/labels-picking.html`, `examples/dna-helix.html`, `examples/galaxy.html`, `examples/lorenz.html`, `examples/torus-knot.html`, `examples/hubs.html`, `examples/gpu-stress.html`, `examples/chaos-bloom.html` — mirrored with the core examples, source in `apps/react-demo/src/examples/`.
 
 For maximum control (single `useEffect`, no **`NexgraphCanvas`**), you can still **`new Renderer({ parent })`** from **`@nexgraph/core`** inside React — the README for core shows that pattern.
 

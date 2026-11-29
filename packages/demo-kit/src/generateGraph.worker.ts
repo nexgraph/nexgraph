@@ -7,6 +7,7 @@ export interface GenWorkerRequest {
   nodeCount: number;
   radius: number;
   edgesPerNode: number;
+  seed?: number;
 }
 
 export interface GenWorkerResponse {
@@ -16,6 +17,18 @@ export interface GenWorkerResponse {
   labels: string[];
   edgeIndices: Uint32Array;
   elapsedMs: number;
+}
+
+/** Deterministic PRNG (mulberry32) — both playgrounds generate byte-identical datasets. */
+function makeRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
 function hslToRgb(h: number, s: number, l: number): [number, number, number] {
@@ -63,17 +76,19 @@ function generate(
   nodeCount: number,
   radius: number,
   edgesPerNode: number,
+  seed = 0,
 ): GenWorkerResponse {
   const t0 = performance.now();
+  const random = makeRandom(seed);
 
   const positions = new Float32Array(nodeCount * 3);
   const colors = new Uint8Array(nodeCount * 4);
   const sizes = new Float32Array(nodeCount);
 
   for (let i = 0; i < nodeCount; i++) {
-    const x = (2 * Math.random() - 1) * radius;
-    const y = (2 * Math.random() - 1) * radius;
-    const z = (2 * Math.random() - 1) * radius;
+    const x = (2 * random() - 1) * radius;
+    const y = (2 * random() - 1) * radius;
+    const z = (2 * random() - 1) * radius;
 
     const o3 = i * 3;
     positions[o3] = x;
@@ -90,7 +105,7 @@ function generate(
     colors[o4 + 2] = cb;
     colors[o4 + 3] = 255;
 
-    sizes[i] = (0.04 + Math.random() * 0.06) * 10;
+    sizes[i] = (0.04 + random() * 0.06) * 10;
   }
 
   // Spatial hash grid
@@ -180,8 +195,8 @@ function generate(
 }
 
 self.onmessage = (e: MessageEvent<GenWorkerRequest>) => {
-  const { nodeCount, radius, edgesPerNode } = e.data;
-  const result = generate(nodeCount, radius, edgesPerNode);
+  const { nodeCount, radius, edgesPerNode, seed = 0 } = e.data;
+  const result = generate(nodeCount, radius, edgesPerNode, seed);
   (self as unknown as Worker).postMessage(result, [
     result.positions.buffer,
     result.colors.buffer,
