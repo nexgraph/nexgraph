@@ -6,3 +6,5 @@ out
 .DS_Store
 .vite
 .env*
+# Local-only internal planning / ops notes (not published)
+docs-local/

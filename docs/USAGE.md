@@ -1,6 +1,6 @@
 # Nexgraph — package roles & app integration
 
-**Related docs:** [GUIDELINES.md](./GUIDELINES.md) · [DONE.md](./DONE.md) · [TODO.md](./TODO.md) · [DEPLOY.md](./DEPLOY.md) · [../AGENTS.md](../AGENTS.md) · [../README.md](../README.md)
+**Package integration guide.** For minimal npm usage see [core](../packages/core/README.md) and [react](../packages/react/README.md). Project overview: [../README.md](../README.md).
 
 This repo is an npm workspace monorepo. **`@nexgraph/core`** is the engine; **`@nexgraph/demo`** is the vanilla reference app; **`apps/react-demo`** is a **React + Vite** sample; **`@nexgraph/react`** ships **`NexgraphCanvas`** (see below).
 
@@ -239,10 +239,9 @@ When **`@nexgraph/react`** grows (narrow hooks, demos, tests), prefer **`Nexgrap
 
 | Doc                              | Role                                   |
 | -------------------------------- | -------------------------------------- |
-| [GUIDELINES.md](./GUIDELINES.md) | Architecture & dependency rules        |
-| [DONE.md](./DONE.md)             | Completed milestones                   |
-| [TODO.md](./TODO.md)             | Active backlog                         |
-| [../AGENTS.md](../AGENTS.md)     | AI agent workflow                      |
+| [../README.md](../README.md)     | Project overview                       |
+| [core](../packages/core/README.md) | `@nexgraph/core` npm page             |
+| [react](../packages/react/README.md) | `@nexgraph/react` npm page           |
 | `packages/core/src/index.ts`     | Public exports                         |
 | **`apps/react-demo/`**           | Vite + React sample (`NexgraphCanvas`) |
 | `packages/react/src/`            | **`NexgraphCanvas`**                   |
