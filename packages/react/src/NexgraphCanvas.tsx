@@ -491,6 +491,11 @@ export const NexgraphCanvas = forwardRef<
 
   const forceConfigRef = useRef(forceConfig);
   forceConfigRef.current = forceConfig;
+  const physicsSignature =
+    JSON.stringify(forceConfig ?? {}) +
+    '|' +
+    (forceLayoutPreset ?? 'interoperability');
+  const lastPhysicsSignatureRef = useRef(physicsSignature);
   const edgeLengthRef = useRef(edgeLengthMultiplier);
   edgeLengthRef.current = edgeLengthMultiplier;
 
@@ -622,6 +627,21 @@ export const NexgraphCanvas = forwardRef<
       layoutWeightsRef.current,
     );
   }
+
+  useEffect(() => {
+    if (!renderer || lastPhysicsSignatureRef.current === physicsSignature) {
+      return;
+    }
+    lastPhysicsSignatureRef.current = physicsSignature;
+    const layout = forceLayoutRef.current;
+    if (!layout) return;
+    if (layout.running) {
+      layout.configure(forceConfigRef.current ?? {});
+      return;
+    }
+    const timer = setTimeout(startLayoutNow, 250);
+    return () => clearTimeout(timer);
+  }, [renderer, physicsSignature]);
 
   useImperativeHandle(
     ref,

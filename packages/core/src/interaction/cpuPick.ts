@@ -211,7 +211,8 @@ function traceNearestSphere(
 
   const proj11 = proj[5];
   let best = -1;
-  let bestT = Number.POSITIVE_INFINITY;
+  let bestCenterT = Number.POSITIVE_INFINITY;
+  const depthEps = 1e-6;
 
   for (let i = 0; i < nodeCount; i++) {
     if (visibility[i] === 0) continue;
@@ -220,21 +221,20 @@ function traceNearestSphere(
     if (R <= 0) continue;
 
     const j = i * 3;
-    const t = rayEnterSphere(
-      eyeX,
-      eyeY,
-      eyeZ,
-      dx,
-      dy,
-      dz,
-      positions[j],
-      positions[j + 1],
-      positions[j + 2],
-      R,
-    );
+    const cx = positions[j];
+    const cy = positions[j + 1];
+    const cz = positions[j + 2];
+    const t = rayEnterSphere(eyeX, eyeY, eyeZ, dx, dy, dz, cx, cy, cz, R);
+    if (t < 0) continue;
 
-    if (t >= 0 && t < bestT) {
-      bestT = t;
+    // Billboards are flat quads at the node center; GPU depth is center depth
+    // (plus a tiny id tie-break), not the front surface of an equivalent sphere.
+    const centerT = (cx - eyeX) * dx + (cy - eyeY) * dy + (cz - eyeZ) * dz;
+    if (
+      centerT < bestCenterT - depthEps ||
+      (Math.abs(centerT - bestCenterT) <= depthEps && i > best)
+    ) {
+      bestCenterT = centerT;
       best = i;
     }
   }
@@ -412,18 +412,8 @@ export function pickHoverStable(
   const cy = params.positions[j + 1];
   const cz = params.positions[j + 2];
 
-  const tStickyStrict = rayEnterSphere(
-    eyeX,
-    eyeY,
-    eyeZ,
-    dx,
-    dy,
-    dz,
-    cx,
-    cy,
-    cz,
-    Rs,
-  );
+  const tStickyStrict =
+    (cx - eyeX) * dx + (cy - eyeY) * dy + (cz - eyeZ) * dz;
   const tStickyRel = rayEnterSphere(
     eyeX,
     eyeY,
@@ -446,20 +436,10 @@ export function pickHoverStable(
   if (Rwin <= 0) return stickyHover;
 
   const sj = strict * 3;
-  const tStrict = rayEnterSphere(
-    eyeX,
-    eyeY,
-    eyeZ,
-    dx,
-    dy,
-    dz,
-    params.positions[sj],
-    params.positions[sj + 1],
-    params.positions[sj + 2],
-    Rwin,
-  );
-
-  if (tStrict < 0) return stickyHover;
+  const sx = params.positions[sj];
+  const sy = params.positions[sj + 1];
+  const sz = params.positions[sj + 2];
+  const tStrict = (sx - eyeX) * dx + (sy - eyeY) * dy + (sz - eyeZ) * dz;
 
   const depthTEps = 2e-4;
   if (tStrict + depthTEps < tStickyStrict) return strict;

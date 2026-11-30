@@ -108,6 +108,16 @@ const UNIFORM_NAMES = [
 const POS_TEX_WIDTH = 2048;
 const CHUNK_SIZE = 100_000;
 
+/** Translucent edge fringes must not write depth or they punch holes in later geometry. */
+export function beginEdgeDepthState(gl: WebGL2RenderingContext): void {
+  gl.depthMask(false);
+}
+
+/** Restore depth writes after the edge pass. */
+export function endEdgeDepthState(gl: WebGL2RenderingContext): void {
+  gl.depthMask(true);
+}
+
 // ── Renderer ───────────────────────────────────────────────────────
 
 export class EdgeRenderer {
@@ -272,6 +282,7 @@ export class EdgeRenderer {
     viewportWidth: number,
     viewportHeight: number,
   ): void {
+    beginEdgeDepthState(this.gl);
     this.setUniforms(camera, viewportWidth, viewportHeight);
     this.gl.bindVertexArray(this.vao);
   }
@@ -304,6 +315,7 @@ export class EdgeRenderer {
 
   endDraw(): void {
     this.gl.bindVertexArray(null);
+    endEdgeDepthState(this.gl);
   }
 
   private bindAndDrawEdgeChunk(offset: number, count: number): void {

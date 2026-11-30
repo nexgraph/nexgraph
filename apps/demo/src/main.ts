@@ -371,7 +371,8 @@ function applyPhysicsChangeWhileIdle(): void {
     invalidateLayoutConvergenceState();
   } else {
     scheduleLayoutRestart(
-      'Applying physics — re-running layout from load seed…',
+      'Applying physics — continuing from current layout…',
+      false,
     );
   }
 }
@@ -756,7 +757,8 @@ panel = new SettingsPanel(
         return;
       }
       scheduleLayoutRestart(
-        'Updating layout for edge length (from load seed)…',
+        'Updating layout for edge length — continuing from current layout…',
+        false,
       );
     },
     onEdgeOpacityChange: (opacity) => {
