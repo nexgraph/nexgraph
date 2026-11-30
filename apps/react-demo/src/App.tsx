@@ -311,6 +311,7 @@ export function App(): ReactElement {
         edgeOpacity={edgesVisible ? edgeOpacity : 0}
         maxVisibleLabels={labels ? labelBudget : 0}
         backgroundColor={DEMO_DEFAULTS.backgroundColor}
+        nodeDragMode="pin"
         lod={lod}
         forceLayoutPreset={forcePreset}
         forceConfig={forceConfig}

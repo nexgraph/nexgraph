@@ -61,6 +61,52 @@ describe('ForceSimulation', () => {
     expect(sim.energy).toBeGreaterThan(0);
   });
 
+  it('keeps pinned nodes fixed while the rest of the graph moves', () => {
+    const sim = new ForceSimulation(makeStart(), () => {});
+    sim.setPinned([0], true);
+    const before = Array.from(sim.positions.slice(0, 3));
+
+    sim.tick();
+
+    expect(Array.from(sim.positions.slice(0, 3))).toEqual(before);
+    expect(Array.from(sim.positions.slice(3, 6))).not.toEqual([
+      10, 0, 0,
+    ]);
+  });
+
+  it('separates overlapping nodes when collisionRadius is set', () => {
+    const start: ForceStartMsg = {
+      ...makeStart(),
+      positions: Float32Array.from([
+        0, 0, 0,
+        0.1, 0, 0,
+        0, 0.1, 0,
+        0.1, 0.1, 0,
+      ]),
+      edgeIndices: new Uint32Array(0),
+      edgeCount: 0,
+      config: {
+        ...config,
+        chargeStrength: 0,
+        centerStrength: 0,
+        collisionRadius: 5,
+      },
+    };
+    const sim = new ForceSimulation(start, () => {});
+    sim.tick();
+
+    let minDistance = Infinity;
+    for (let i = 0; i < 4; i++) {
+      for (let j = i + 1; j < 4; j++) {
+        const dx = sim.positions[i * 3]! - sim.positions[j * 3]!;
+        const dy = sim.positions[i * 3 + 1]! - sim.positions[j * 3 + 1]!;
+        const dz = sim.positions[i * 3 + 2]! - sim.positions[j * 3 + 2]!;
+        minDistance = Math.min(minDistance, Math.hypot(dx, dy, dz));
+      }
+    }
+    expect(minDistance).toBeGreaterThanOrEqual(9.99);
+  });
+
   it('repels nodes outward through the Barnes-Hut octree', () => {
     const start: ForceStartMsg = {
       ...makeStart(),

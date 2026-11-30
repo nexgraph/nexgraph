@@ -36,6 +36,8 @@ npm run dev:react-demo  # React playground — http://localhost:5141
 
 Both apps host ten mirrored example pages under `/examples/`, including a 500k-node GPU galaxy and a 500k-point chaos bloom. They share one control panel, one seeded dataset and one config; only the rendering binding differs.
 
+Run `npm run bench` for repeatable core microbenchmarks (degree counts, force ticks, label ranking/packing).
+
 ## Docs
 
 - [Integration guide](./docs/USAGE.md) — package roles, embedding sketches and API notes.

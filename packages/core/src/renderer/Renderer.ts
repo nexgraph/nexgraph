@@ -15,6 +15,7 @@ import {
 import { GraphStore } from '../graph/GraphStore';
 import { ChunkIndex, type ChunkRange } from '../graph/ChunkIndex';
 import { PickingSystem } from '../interaction/PickingSystem';
+import { NodeDragController, type NodeDragMode } from '../interaction/NodeDragController';
 import { LODController, type LODSettings } from '../lod/LODController';
 import { typicalStoredRadius } from '../layout/autoNodeScale';
 
@@ -107,6 +108,11 @@ export interface RendererOptions {
    * @defaultValue true
    */
   selectionHighlight?: boolean;
+  /**
+   * Node drag behavior. `off` disables it, `pin` keeps dropped nodes fixed,
+   * `snapBack` restores the original position on release. @defaultValue 'off'
+   */
+  nodeDragMode?: NodeDragMode;
 }
 
 /**
@@ -138,6 +144,9 @@ export class Renderer {
   readonly graph: GraphStore;
   /** Pointer picking (CPU, no readPixels) — fires hover/select callbacks. */
   readonly picking: PickingSystem;
+  /** Pointer drag on node billboards. */
+  readonly nodeDrag: NodeDragController;
+  private nodeDragPinCallback: ((indices: number[], pinned: boolean) => void) | null = null;
   /** LOD controller — configure edge budgets, fading, sampling. */
   readonly lod: LODController;
 
@@ -256,12 +265,31 @@ export class Renderer {
     this.labelRenderer = new LabelRenderer(this.gl, atlas);
 
     this.picking = new PickingSystem(this.canvas);
+    this.nodeDrag = new NodeDragController(
+      this.canvas,
+      {
+        camera: this.camera,
+        graph: this.graph,
+        updatePositions: (positions) => this.graph.updatePositions(positions),
+        setPinned: (indices, pinned) =>
+          this.nodeDragPinCallback?.(indices, pinned),
+      },
+      this.picking,
+    );
+    this.nodeDrag.mode = options.nodeDragMode ?? 'off';
     this.lod = new LODController(options.lod);
 
     this.loop = new RenderLoop(this.frame);
     this.resizeObserver = new ResizeObserver(this.onResize);
     this.resizeObserver.observe(this.parent);
     this.onResize();
+  }
+
+  /** Register a callback for node pin changes initiated by dragging. */
+  setNodeDragPinCallback(
+    callback: ((indices: number[], pinned: boolean) => void) | null,
+  ): void {
+    this.nodeDragPinCallback = callback;
   }
 
   /** Register a callback for custom draw commands each frame. */
@@ -336,6 +364,7 @@ export class Renderer {
     this.debugOverlay?.dispose();
     this.debugOverlay = null;
     this.picking.dispose();
+    this.nodeDrag.dispose();
     this.labelRenderer?.dispose();
     this.edgeRenderer?.dispose();
     this.nodeRenderer?.dispose();

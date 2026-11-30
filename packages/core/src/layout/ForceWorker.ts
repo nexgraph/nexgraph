@@ -110,6 +110,8 @@ export interface ForceConfig {
   /** How per-edge weights adjust springs when {@link ForceStartMsg.edgeWeights} is present (uniform weights ≡ off). */
   edgeWeightInfluence: EdgeWeightInfluence;
 
+  /** Minimum separation between node centers; `0` disables the overlap force. */
+  collisionRadius: number;
   /** When **`false`**, {@link ForceConfig.maxVelocity} is ignored (pure decay-limited motion). */
   clampVelocity: boolean;
 }
@@ -134,7 +136,13 @@ export interface ForceConfigMsg {
   config: Partial<ForceConfig>;
 }
 
-export type ForceRequest = ForceStartMsg | ForceStopMsg | ForceConfigMsg;
+export interface ForcePinMsg {
+  type: 'pin';
+  indices: Uint32Array;
+  pinned: boolean;
+}
+
+export type ForceRequest = ForceStartMsg | ForceStopMsg | ForceConfigMsg | ForcePinMsg;
 
 export interface ForceTickResult {
   type: 'tick';
@@ -190,6 +198,7 @@ export const FORCE_LAYOUT_DEFAULTS: ForceConfig = {
   integrationMode: 'standard',
   recenterOnFinish: false,
   edgeWeightInfluence: 'off',
+  collisionRadius: 0,
   clampVelocity: true,
 };
 
@@ -668,6 +677,7 @@ export class ForceSimulation {
   private extentBudgetBaseExtent = 0;
   private extentBudget = Infinity;
   private energyValue = 0;
+  private pinnedIndices = new Set<number>();
 
   constructor(
     msg: ForceStartMsg,
@@ -680,6 +690,15 @@ export class ForceSimulation {
   get positions(): Float32Array { return this.positionsBuf; }
   get iteration(): number { return this.iterationCount; }
   get energy(): number { return this.energyValue; }
+
+  setPinned(indices: ArrayLike<number>, pinned: boolean): void {
+    for (let i = 0; i < indices.length; i++) {
+      const idx = indices[i]!;
+      if (!Number.isInteger(idx) || idx < 0 || idx >= this.nodeCount) continue;
+      if (pinned) this.pinnedIndices.add(idx);
+      else this.pinnedIndices.delete(idx);
+    }
+  }
 
 /** Match Coulomb vs springs after `linkDistance` / `chargeStrength` / scale mode changes. */
   recomputeEffectiveLinkPhysics(): void {
@@ -862,8 +881,79 @@ export class ForceSimulation {
   }
 }
 
+  applyCollision(): void {
+    const radius = this.config.collisionRadius;
+    if (!(radius > 0) || this.nodeCount < 2) return;
+    const minDist = radius * 2;
+    const minDistSq = minDist * minDist;
+    const cell = minDist;
+    const key = (x: number, y: number, z: number): string => `${x},${y},${z}`;
+
+    for (let pass = 0; pass < 8; pass++) {
+      const grid = new Map<string, number[]>();
+      for (let i = 0; i < this.nodeCount; i++) {
+        const o = i * 3;
+        const k = key(
+          Math.floor(this.positionsBuf[o] / cell),
+          Math.floor(this.positionsBuf[o + 1] / cell),
+          Math.floor(this.positionsBuf[o + 2] / cell),
+        );
+        const bucket = grid.get(k);
+        if (bucket) bucket.push(i);
+        else grid.set(k, [i]);
+      }
+
+      for (let i = 0; i < this.nodeCount; i++) {
+        const oi = i * 3;
+        const cx = Math.floor(this.positionsBuf[oi] / cell);
+        const cy = Math.floor(this.positionsBuf[oi + 1] / cell);
+        const cz = Math.floor(this.positionsBuf[oi + 2] / cell);
+        for (let ox = -1; ox <= 1; ox++) {
+          for (let oy = -1; oy <= 1; oy++) {
+            for (let oz = -1; oz <= 1; oz++) {
+              const bucket = grid.get(key(cx + ox, cy + oy, cz + oz));
+              if (!bucket) continue;
+              for (const j of bucket) {
+                if (j <= i) continue;
+                const oj = j * 3;
+                let dx = this.positionsBuf[oj]! - this.positionsBuf[oi]!;
+                let dy = this.positionsBuf[oj + 1]! - this.positionsBuf[oi + 1]!;
+                let dz = this.positionsBuf[oj + 2]! - this.positionsBuf[oi + 2]!;
+                let dSq = dx * dx + dy * dy + dz * dz;
+                if (dSq >= minDistSq) continue;
+                if (dSq < 1e-12) {
+                  dx = ((i + j) & 1) === 0 ? 1e-3 : -1e-3;
+                  dy = ((i >> 1) & 1) === 0 ? 1e-3 : -1e-3;
+                  dz = ((j >> 1) & 1) === 0 ? 1e-3 : -1e-3;
+                  dSq = dx * dx + dy * dy + dz * dz;
+                }
+                const d = Math.sqrt(dSq);
+                const push = (minDist - d) * 0.5 / d;
+                this.positionsBuf[oi] -= dx * push;
+                this.positionsBuf[oi + 1] -= dy * push;
+                this.positionsBuf[oi + 2] -= dz * push;
+                this.positionsBuf[oj] += dx * push;
+                this.positionsBuf[oj + 1] += dy * push;
+                this.positionsBuf[oj + 2] += dz * push;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
   tick(): void {
   if (!this.isRunning) return;
+
+  const pinnedSnapshot = this.pinnedIndices.size
+    ? Array.from(this.pinnedIndices, (idx) => [
+        idx,
+        this.positionsBuf[idx * 3]!,
+        this.positionsBuf[idx * 3 + 1]!,
+        this.positionsBuf[idx * 3 + 2]!,
+      ] as const)
+    : null;
 
   if (this.nodeCount === 0) {
     this.isRunning = false;
@@ -888,6 +978,8 @@ export class ForceSimulation {
     this.runLinkPasses(this.simAlpha);
     this.accumulateChargeForces(this.simAlpha);
   }
+
+  this.applyCollision();
 
   applyCenterForce(
     this.positionsBuf,
@@ -933,6 +1025,17 @@ export class ForceSimulation {
     this.nodeCount,
     this.extentBudget,
   );
+
+  if (pinnedSnapshot) {
+    for (const [idx, x, y, z] of pinnedSnapshot) {
+      this.positionsBuf[idx * 3] = x;
+      this.positionsBuf[idx * 3 + 1] = y;
+      this.positionsBuf[idx * 3 + 2] = z;
+      this.velocitiesX[idx] = 0;
+      this.velocitiesY[idx] = 0;
+      this.velocitiesZ[idx] = 0;
+    }
+  }
 
   this.iterationCount++;
 
@@ -1043,6 +1146,9 @@ if (typeof self !== 'undefined' && typeof (self as unknown as Worker).postMessag
         break;
       case 'config':
         active?.configure(msg.config);
+        break;
+      case 'pin':
+        active?.setPinned(msg.indices, msg.pinned);
         break;
     }
   };

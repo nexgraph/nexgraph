@@ -16,6 +16,7 @@ import {
   MAX_VISIBLE_LABELS_UNLIMITED,
   ForceLayout,
   applyDegreeWeightFilters,
+  carryLayoutPositions,
   createForceConfigPreset,
   parseGraphAsync,
   type ForceConfig,
@@ -421,6 +422,7 @@ export const NexgraphCanvas = forwardRef<
     enableNavigationControls = true,
     nodeInteractionRevision = 0,
     selectionHighlight = false,
+    nodeDragMode = 'off',
   } = props;
 
   const hostRef = useRef<HTMLDivElement>(null);
@@ -515,7 +517,12 @@ export const NexgraphCanvas = forwardRef<
       nodeOpacity,
       backgroundColor,
       selectionHighlight,
+      nodeDragMode,
     });
+
+    r.setNodeDragPinCallback((indices, pinned) =>
+      forceLayout.setPinned(indices, pinned),
+    );
 
     forceLayout.onTick = (positions) => {
       r.graph.updatePositions(positions);
@@ -703,9 +710,15 @@ export const NexgraphCanvas = forwardRef<
     }
     forceLayoutRef.current?.stop();
     const g = graph;
-    renderer.graph.setNodes(g.positions, g.colors, g.sizes, g.labels);
+    const carried = carryLayoutPositions(
+      renderer.graph.labels,
+      renderer.graph.positions.subarray(0, renderer.graph.nodeCount * 3),
+      g.labels ?? [],
+      g.positions,
+    );
+    renderer.graph.setNodes(carried, g.colors, g.sizes, g.labels);
     renderer.graph.setEdges(g.edges, g.edgeColors);
-    initialPositionsRef.current = g.positions.slice();
+    initialPositionsRef.current = carried.slice();
     layoutWeightsRef.current =
       g.edgeWeights && g.edgeWeights.length >= renderer.graph.edgeCount
         ? g.edgeWeights
@@ -788,8 +801,14 @@ export const NexgraphCanvas = forwardRef<
         if (cancelled) return;
 
         if (result.nodeCount > 0) {
-          renderer.graph.setNodes(
+          const carried = carryLayoutPositions(
+            renderer.graph.labels,
+            renderer.graph.positions.subarray(0, renderer.graph.nodeCount * 3),
+            result.labels ?? [],
             result.positions,
+          );
+          renderer.graph.setNodes(
+            carried,
             result.colors,
             result.sizes,
             result.labels,

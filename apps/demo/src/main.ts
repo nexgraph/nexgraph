@@ -3,6 +3,7 @@ import {
   parseGraphAsync,
   ForceLayout,
   applyDegreeWeightFilters,
+  carryLayoutPositions,
   createForceConfigPreset,
   type EdgeWeightInfluence,
   type ForceConfig,
@@ -39,6 +40,7 @@ const renderer = new Renderer({
   parent: root,
   nodeSizeMultiplier: DEMO_DEFAULTS.nodeSizeBias,
   edgeOpacity: DEMO_DEFAULTS.edgeOpacity,
+  nodeDragMode: 'pin',
 });
 
 /** “Node size × fit” slider — multiplied into the shared auto suggestion. */
@@ -195,6 +197,9 @@ function applyGraphFilterMasks(): void {
 
 const axes = new AxesGrid(renderer.gl);
 const forceLayout = new ForceLayout();
+renderer.setNodeDragPinCallback((indices, pinned) =>
+  forceLayout.setPinned(indices, pinned),
+);
 /** Physics worker ticks are sparse vs render FPS — blend toward latest worker snapshot for large graphs. */
 function shouldSmoothLayoutMotion(): boolean {
   const g = renderer.graph;
@@ -302,6 +307,19 @@ function cancelScheduledLayoutRestart(): void {
     clearTimeout(layoutRestartTimer);
     layoutRestartTimer = null;
   }
+}
+
+/** Preserve settled world positions across refetches for nodes with the same label/id. */
+function positionsCarryingLayout(
+  positions: Float32Array,
+  labels: string[] | undefined,
+): Float32Array {
+  return carryLayoutPositions(
+    renderer.graph.labels.slice(0, renderer.graph.nodeCount),
+    renderer.graph.positions.subarray(0, renderer.graph.nodeCount * 3),
+    labels ?? [],
+    positions,
+  );
 }
 
 /** Interrupt force layout + physics debounce before graph replacement so the new dataset isn’t overwritten by the old worker. */
@@ -438,7 +456,7 @@ async function loadPreset(preset: DatasetPreset): Promise<void> {
     );
 
     renderer.graph.setNodes(
-      graph.positions,
+      positionsCarryingLayout(graph.positions, graph.labels),
       graph.colors,
       graph.sizes,
       graph.labels,
@@ -476,7 +494,7 @@ async function loadFile(file: File): Promise<void> {
 
     if (result.nodeCount > 0) {
       renderer.graph.setNodes(
-        result.positions,
+        positionsCarryingLayout(result.positions, result.labels),
         undefined,
         undefined,
         result.labels,
@@ -529,7 +547,7 @@ async function loadURL(url: string): Promise<void> {
 
     if (result.nodeCount > 0) {
       renderer.graph.setNodes(
-        result.positions,
+        positionsCarryingLayout(result.positions, result.labels),
         undefined,
         undefined,
         result.labels,

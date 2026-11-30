@@ -42,16 +42,21 @@ Start with `npm run dev` or `npm run dev:react-demo` and open the page under `/e
 
 - **`GraphStore`** — `setNodes` / `setEdges`, partial **`updatePositions`** / **`updateSizes`**, visibility masks.
 - **`parseGraphAsync`** — Worker-based JSON/CSV ingest into **`ParseResult`** (positions, topology, optional weights, layout hints).
+- **`carryLayoutPositions`** — Preserve settled world positions across a refetch by matching node labels.
+- **`computeNodeDegrees`** / **`degreeCentrality`** — Degree counts and normalized centrality from flat edge arrays.
 
 ### Layout
 
 - **`ForceLayout`** — Runs **`ForceWorker`** (Barnes–Hut-style repulsion + configurable links + cooling **`alpha`**). **`start`** / **`configure`** / **`stop`** / **`dispose`**.
 - **`FORCE_LAYOUT_DEFAULTS`**, **`createForceConfigPreset`** (`interoperability` | `stability`), and typed **`ForceConfig`** knobs (theta, link modes, integration order, edge-weight influence, etc.).
+- **`ForceConfig.collisionRadius`** — Optional minimum node separation (`0` disables it).
+- **`ForceSimulation`** — Worker-free simulation core used by the worker; useful for deterministic tests and benchmarks.
 - **`suggestedNodeSizeMultiplierFromLayout`**, **`typicalStoredRadius`**, **`axisAlignedExtent`** — Helpers for scaling billboard radii from layout extent + density.
 
 ### Interaction
 
 - **`PickingSystem`** — CPU ray-vs-sphere hover/select against billboard-sized nodes (no GPU readback). An experimental GPU ID-buffer **`PickRenderer`** is exported for custom renderers.
+- **Node drag** — `RendererOptions.nodeDragMode` (`off` | `pin` | `snapBack`) enables `NodeDragController`; `ForceLayout.setPinned` / `pin` / `unpin` keep dragged nodes fixed in physics.
 
 ### Filters & utilities
 

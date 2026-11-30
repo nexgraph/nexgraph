@@ -20,6 +20,8 @@ export type {
 export { GraphStore } from './graph/GraphStore';
 export type { GraphBuffers } from './graph/GraphStore';
 export { applyDegreeWeightFilters } from './graph/applyGraphFilters';
+export { computeNodeDegrees, degreeCentrality } from './graph/degreeCentrality';
+export { carryLayoutPositions } from './graph/carryLayoutPositions';
 
 // ── Camera & Controls ───────────────────────────────────────────────
 
@@ -32,10 +34,16 @@ export type { OrbitConfig } from './renderer/OrbitControls';
 // ── Interaction ─────────────────────────────────────────────────────
 
 export { PickingSystem } from './interaction/PickingSystem';
-export type {
-  PickingCallbacks,
-  PickGraphArrays,
-} from './interaction/PickingSystem';
+export type { PickGraphArrays, PickingCallbacks } from './interaction/PickingSystem';
+export {
+  NodeDragController,
+  type NodeDragMode,
+  type NodeDragTarget,
+} from './interaction/NodeDragController';
+export {
+  pointerToDragPlane,
+  applyNodeDragDelta,
+} from './interaction/pointerToDragPlane';
 
 // ── LOD ─────────────────────────────────────────────────────────────
 
@@ -54,7 +62,7 @@ export type { DebugStats } from './renderer/DebugOverlay';
 
 export { ForceLayout } from './layout/ForceLayout';
 export { EDGE_WEIGHT_EXPONENT } from './layout/edgeWeightFactors';
-export { FORCE_LAYOUT_DEFAULTS } from './layout/ForceWorker';
+export { FORCE_LAYOUT_DEFAULTS, ForceSimulation } from './layout/ForceWorker';
 export {
   createForceConfigPreset,
   type ForceLayoutPresetId,

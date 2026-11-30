@@ -125,6 +125,25 @@ export class ForceLayout {
     this.worker.postMessage({ type: 'config', config: patch });
   }
 
+  /** Pin nodes so the layout keeps them at their current world positions. */
+  setPinned(indices: ArrayLike<number>, pinned: boolean): void {
+    this.worker?.postMessage({
+      type: 'pin',
+      indices: Uint32Array.from(indices),
+      pinned,
+    });
+  }
+
+  /** Convenience wrapper for pinning a single node. */
+  pin(index: number): void {
+    this.setPinned([index], true);
+  }
+
+  /** Convenience wrapper for releasing a single node. */
+  unpin(index: number): void {
+    this.setPinned([index], false);
+  }
+
   /** Stop the simulation. */
   stop(): void {
     if (this.worker) {

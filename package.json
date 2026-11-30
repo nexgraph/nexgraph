@@ -12,6 +12,7 @@
     "build": "npm run build --workspaces --if-present",
     "build:core": "npm run build --workspace=@nexgraph/core",
     "build:vercel": "node scripts/build-vercel.mjs",
+    "bench": "node scripts/bench-runner.mjs",
     "deploy": "vercel deploy --prod",
     "deploy:preview": "vercel deploy",
     "ci": "npm run ts && npm run lint && npm run test",
