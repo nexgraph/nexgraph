@@ -99,7 +99,7 @@ const UNIFORM_NAMES = [
 
 const QUAD_VERTS = new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]);
 
-const MAX_CHARS = 500_000;
+export const MAX_CHARS = 500_000;
 
 /** Max nodes whose labels fit one {@link LabelRenderer.buildLabels} pass (`MAX_CHARS / 20` glyph budget). */
 export const LABEL_MAX_NODES_PER_BUILD = (MAX_CHARS / 20) | 0;
@@ -194,6 +194,76 @@ const FALLBACK_NODE_RADIUS = 1;
 const FLOATS_PER_CHAR = 11;
 const BYTES_PER_CHAR = FLOATS_PER_CHAR * 4;
 
+/** Result of packing label glyphs into the instance buffer. */
+export interface PackedLabels {
+  data: Float32Array;
+  charCount: number;
+}
+
+/**
+ * Pack glyph instances for the selected nodes. Pure so packing can be tested
+ * without a WebGL context; the renderer uploads the returned buffer verbatim.
+ */
+export function packLabelInstances(
+  atlas: Pick<SdfAtlasData, 'width' | 'height' | 'glyphs'>,
+  positions: Float32Array,
+  sizes: Float32Array,
+  labels: string[],
+  selected: Uint32Array,
+  target?: Float32Array,
+): PackedLabels {
+  let totalChars = 0;
+  for (let i = 0; i < selected.length && totalChars < MAX_CHARS; i++) {
+    const text = labels[selected[i]!];
+    if (!text) continue;
+    for (let c = 0; c < text.length && totalChars < MAX_CHARS; c++) {
+      if (atlas.glyphs.has(text.charCodeAt(c))) totalChars++;
+    }
+  }
+  const required = Math.min(totalChars, MAX_CHARS) * FLOATS_PER_CHAR;
+  const data =
+    target && target.length >= required ? target : new Float32Array(required);
+  let offset = 0;
+  const penY = 0.38;
+  const nodeR = (idx: number): number =>
+    idx < sizes.length ? sizes[idx]! : FALLBACK_NODE_RADIUS;
+
+  for (let i = 0; i < selected.length && offset < MAX_CHARS; i++) {
+    const idx = selected[i]!;
+    const text = labels[idx];
+    if (!text) continue;
+    const px = positions[idx * 3];
+    const py = positions[idx * 3 + 1];
+    const pz = positions[idx * 3 + 2];
+    const nr = nodeR(idx);
+    let textWidth = 0;
+    for (let c = 0; c < text.length; c++) {
+      const g = atlas.glyphs.get(text.charCodeAt(c));
+      if (g) textWidth += g.advance;
+    }
+    let cursorX = -textWidth * 0.5;
+    for (let c = 0; c < text.length && offset < MAX_CHARS; c++) {
+      const g = atlas.glyphs.get(text.charCodeAt(c)) as GlyphMetrics | undefined;
+      if (!g) continue;
+      const o = offset * FLOATS_PER_CHAR;
+      data[o] = px;
+      data[o + 1] = py;
+      data[o + 2] = pz;
+      data[o + 3] = g.x / atlas.width;
+      data[o + 4] = g.y / atlas.height;
+      data[o + 5] = g.w / atlas.width;
+      data[o + 6] = g.h / atlas.height;
+      data[o + 7] = cursorX;
+      data[o + 8] = penY;
+      data[o + 9] = g.advance;
+      data[o + 10] = nr;
+      cursorX += g.advance;
+      offset++;
+    }
+  }
+  return { data, charCount: offset };
+}
+
 // ── Renderer ───────────────────────────────────────────────────────
 
 export class LabelRenderer {
@@ -206,7 +276,7 @@ export class LabelRenderer {
     WebGLUniformLocation | null
   >;
 
-  private instanceData = new Float32Array(0);
+  private instanceData: Float32Array = new Float32Array(0);
   private charCount = 0;
 
   /**
@@ -304,72 +374,16 @@ export class LabelRenderer {
       maxLabels,
       nodeVisibility,
     );
-    let totalChars = 0;
-    for (let i = 0; i < selected.length; i++) {
-      totalChars += labels[selected[i]!]?.length ?? 0;
-    }
-
-    if (this.instanceData.length < totalChars * FLOATS_PER_CHAR) {
-      this.instanceData = new Float32Array(totalChars * FLOATS_PER_CHAR);
-    }
-
-    const atlasW = this.atlas.width;
-    const atlasH = this.atlas.height;
-    let offset = 0;
-
-    /** Baseline lift in em along billboard “up” after world-space anchor lift from sphere radius. */
-    const penY = 0.38;
-
-    const nodeR = (idx: number): number =>
-      idx < sizes.length ? sizes[idx]! : FALLBACK_NODE_RADIUS;
-
-    for (let i = 0; i < selected.length; i++) {
-      const idx = selected[i]!;
-      const text = labels[idx];
-      if (!text) continue;
-
-      const px = positions[idx * 3];
-      const py = positions[idx * 3 + 1];
-      const pz = positions[idx * 3 + 2];
-      const nr = nodeR(idx);
-
-      let textWidth = 0;
-      for (let c = 0; c < text.length; c++) {
-        const g = this.atlas.glyphs.get(text.charCodeAt(c));
-        if (g) textWidth += g.advance;
-      }
-      let cursorX = -textWidth * 0.5;
-
-      for (let c = 0; c < text.length; c++) {
-        const g = this.atlas.glyphs.get(text.charCodeAt(c)) as
-          | GlyphMetrics
-          | undefined;
-        if (!g) continue;
-
-        const d = this.instanceData;
-        const o = offset * FLOATS_PER_CHAR;
-
-        d[o] = px;
-        d[o + 1] = py;
-        d[o + 2] = pz;
-
-        d[o + 3] = g.x / atlasW;
-        d[o + 4] = g.y / atlasH;
-        d[o + 5] = g.w / atlasW;
-        d[o + 6] = g.h / atlasH;
-
-        d[o + 7] = cursorX;
-        d[o + 8] = penY;
-
-        d[o + 9] = g.advance;
-        d[o + 10] = nr;
-
-        cursorX += g.advance;
-        offset++;
-      }
-    }
-
-    this.charCount = offset;
+    const packed = packLabelInstances(
+      this.atlas,
+      positions,
+      sizes,
+      labels,
+      selected,
+      this.instanceData,
+    );
+    this.instanceData = packed.data;
+    this.charCount = packed.charCount;
 
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instanceBuffer);
@@ -378,7 +392,7 @@ export class LabelRenderer {
       0,
       this.instanceData,
       0,
-      offset * FLOATS_PER_CHAR,
+      packed.charCount * FLOATS_PER_CHAR,
     );
   }
 
