@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import {
+  FORCE_LAYOUT_DEFAULTS,
+  ForceSimulation,
+  type ForceStartMsg,
+} from './ForceWorker';
+
+const config = {
+  ...FORCE_LAYOUT_DEFAULTS,
+  alphaDecay: 0.05,
+  alphaMin: 0.01,
+  maxIterations: 50,
+  extentBudgetFactor: 0,
+};
+
+const makeStart = (): ForceStartMsg => ({
+  type: 'start',
+  positions: Float32Array.from([
+    0, 0, 0,
+    10, 0, 0,
+    0, 10, 0,
+    10, 10, 0,
+  ]),
+  edgeIndices: Uint32Array.from([0, 1, 0, 2, 1, 3, 2, 3]),
+  nodeCount: 4,
+  edgeCount: 4,
+  config,
+});
+
+describe('ForceSimulation', () => {
+  it('replays the same graph to identical positions', () => {
+    const a = new ForceSimulation(makeStart(), () => {});
+    const b = new ForceSimulation(makeStart(), () => {});
+    for (let i = 0; i < 20; i++) {
+      a.tick();
+      b.tick();
+    }
+    expect(Array.from(a.positions)).toEqual(Array.from(b.positions));
+  });
+
+  it('stabilizes and stops emitting ticks once alpha cools', () => {
+    const emitted: string[] = [];
+    const sim = new ForceSimulation(makeStart(), (result) => {
+      emitted.push(result.type);
+    });
+    let ticks = 0;
+    while (sim.running && ticks < 200) {
+      sim.tick();
+      ticks++;
+    }
+
+    expect(sim.running).toBe(false);
+    expect(ticks).toBeLessThan(200);
+    expect(emitted.at(-1)).toBe('stabilized');
+    expect(Array.from(sim.positions).every(Number.isFinite)).toBe(true);
+  });
+
+  it('reports nonzero kinetic energy after a tick', () => {
+    const sim = new ForceSimulation(makeStart(), () => {});
+    sim.tick();
+    expect(sim.energy).toBeGreaterThan(0);
+  });
+
+  it('repels nodes outward through the Barnes-Hut octree', () => {
+    const start: ForceStartMsg = {
+      ...makeStart(),
+      edgeIndices: new Uint32Array(0),
+      edgeCount: 0,
+      config: { ...config, centerStrength: 0, chargeStrength: -60 },
+    };
+    const sim = new ForceSimulation(start, () => {});
+    sim.tick();
+
+    const p = sim.positions;
+    expect(p[0]).toBeLessThan(0);
+    expect(p[1]).toBeLessThan(0);
+    expect(p[9]).toBeGreaterThan(10);
+    expect(p[10]).toBeGreaterThan(10);
+  });
+
+  it('clamps the bounding box to the topology-derived budget', () => {
+    const start = makeStart();
+    start.positions = Float32Array.from([
+      0, 0, 0,
+      1000, 0, 0,
+      0, 1000, 0,
+      1000, 1000, 0,
+    ]);
+    start.config = { ...config, extentBudgetFactor: 0.2 };
+    const sim = new ForceSimulation(start, () => {});
+    sim.tick();
+
+    let extent = 0;
+    for (let axis = 0; axis < 3; axis++) {
+      let min = Infinity;
+      let max = -Infinity;
+      for (let i = axis; i < sim.positions.length; i += 3) {
+        min = Math.min(min, sim.positions[i]!);
+        max = Math.max(max, sim.positions[i]!);
+      }
+      extent = Math.max(extent, max - min);
+    }
+    expect(extent).toBeLessThanOrEqual(90 + 1e-3);
+  });
+});

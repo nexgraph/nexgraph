@@ -614,32 +614,6 @@ function applyLinkPassesSinglePass(
   }
 }
 
-// ── Simulation state ────────────────────────────────────────────────
-
-let running = false;
-let positions: Float32Array;
-let velocitiesX: Float64Array;
-let velocitiesY: Float64Array;
-let velocitiesZ: Float64Array;
-let edgeIndices: Uint32Array;
-let linkStrength: Float64Array;
-let linkStrengthBase: Float64Array;
-let linkDistancePerEdge: Float64Array;
-let linkBias: Float64Array;
-let edgeWeightsStored: Float32Array | null = null;
-let nodeCount: number;
-let edgeCount: number;
-let config: ForceConfig;
-let iteration: number;
-let simAlpha: number;
-/** Derived once per `start` — tighter packing for small graphs; balances Coulomb vs springs. */
-let effectiveLinkDistance: number;
-let effectiveCharge: number;
-/** Reference bbox edge length for {@link clampBBoxExtent}; topology-only (not live positions). */
-let extentBudgetBaseExtent: number;
-/** Allowed axis-aligned bbox edge length before uniform shrink (see {@link clampBBoxExtent}). */
-let extentBudget: number;
-
 function recenter(
   positionsBuf: Float32Array,
   nodeCountN: number,
@@ -672,120 +646,154 @@ function recenter(
   }
 }
 
+export class ForceSimulation {
+  private isRunning = false;
+  private positionsBuf: Float32Array = new Float32Array(0);
+  private velocitiesX: Float64Array = new Float64Array(0);
+  private velocitiesY: Float64Array = new Float64Array(0);
+  private velocitiesZ: Float64Array = new Float64Array(0);
+  private edgeIndices: Uint32Array = new Uint32Array(0);
+  private linkStrength: Float64Array = new Float64Array(0);
+  private linkStrengthBase: Float64Array = new Float64Array(0);
+  private linkDistancePerEdge: Float64Array = new Float64Array(0);
+  private linkBias: Float64Array = new Float64Array(0);
+  private edgeWeightsStored: Float32Array | null = null;
+  private nodeCount = 0;
+  private edgeCount = 0;
+  private config: ForceConfig = FORCE_LAYOUT_DEFAULTS;
+  private iterationCount = 0;
+  private simAlpha = 1;
+  private effectiveLinkDistance = 0;
+  private effectiveCharge = 0;
+  private extentBudgetBaseExtent = 0;
+  private extentBudget = Infinity;
+  private energyValue = 0;
+
+  constructor(
+    msg: ForceStartMsg,
+    private readonly emit: (result: ForceResponse) => void,
+  ) {
+    this.start(msg);
+  }
+
+  get running(): boolean { return this.isRunning; }
+  get positions(): Float32Array { return this.positionsBuf; }
+  get iteration(): number { return this.iterationCount; }
+  get energy(): number { return this.energyValue; }
+
 /** Match Coulomb vs springs after `linkDistance` / `chargeStrength` / scale mode changes. */
-function recomputeEffectiveLinkPhysics(): void {
-  if (nodeCount <= 0) return;
-  if (config.forceScaleMode === 'none') {
-    effectiveLinkDistance = config.linkDistance;
-    effectiveCharge = config.chargeStrength;
+  recomputeEffectiveLinkPhysics(): void {
+  if (this.nodeCount <= 0) return;
+  if (this.config.forceScaleMode === 'none') {
+    this.effectiveLinkDistance = this.config.linkDistance;
+    this.effectiveCharge = this.config.chargeStrength;
     return;
   }
 
   const refN = 8000;
   const nShrink = clamp(
-    Math.pow(Math.min(nodeCount, refN * 3) / refN, 1 / 3),
+    Math.pow(Math.min(this.nodeCount, refN * 3) / refN, 1 / 3),
     0.35,
     1.08,
   );
-  effectiveLinkDistance = config.linkDistance * nShrink;
-  const ldRatio = effectiveLinkDistance / Math.max(config.linkDistance, 1e-6);
-  effectiveCharge = config.chargeStrength * ldRatio * ldRatio;
+  this.effectiveLinkDistance = this.config.linkDistance * nShrink;
+  const ldRatio = this.effectiveLinkDistance / Math.max(this.config.linkDistance, 1e-6);
+  this.effectiveCharge = this.config.chargeStrength * ldRatio * ldRatio;
 
-  const avgDeg = nodeCount > 0 ? (2 * edgeCount) / nodeCount : 0;
+  const avgDeg = this.nodeCount > 0 ? (2 * this.edgeCount) / this.nodeCount : 0;
   if (avgDeg > 1e-6 && avgDeg < 10) {
-    effectiveCharge *= clamp(Math.pow(avgDeg / 10, 1.15), 0.22, 1);
+    this.effectiveCharge *= clamp(Math.pow(avgDeg / 10, 1.15), 0.22, 1);
   }
 }
 
 /** Scale allowance for bbox clamp from link distance × graph size (stable across layout restarts). */
-function recomputeExtentBudgetBaseFromTopology(): void {
-  if (nodeCount <= 0) return;
-  extentBudgetBaseExtent = Math.max(
-    effectiveLinkDistance * Math.cbrt(Math.max(nodeCount, 8)),
+  recomputeExtentBudgetBaseFromTopology(): void {
+  if (this.nodeCount <= 0) return;
+  this.extentBudgetBaseExtent = Math.max(
+    this.effectiveLinkDistance * Math.cbrt(Math.max(this.nodeCount, 8)),
     14,
   );
 }
 
-function recomputeExtentBudget(): void {
-  if (nodeCount <= 0) return;
-  if (config.extentBudgetFactor <= 0) {
-    extentBudget = Infinity;
+  recomputeExtentBudget(): void {
+  if (this.nodeCount <= 0) return;
+  if (this.config.extentBudgetFactor <= 0) {
+    this.extentBudget = Infinity;
     return;
   }
-  extentBudget = Math.max(
-    extentBudgetBaseExtent * config.extentBudgetFactor,
-    effectiveLinkDistance * 3,
+  this.extentBudget = Math.max(
+    this.extentBudgetBaseExtent * this.config.extentBudgetFactor,
+    this.effectiveLinkDistance * 3,
   );
 }
 
-function start(msg: ForceStartMsg): void {
-  positions = new Float32Array(msg.positions);
-  nodeCount = msg.nodeCount;
-  edgeCount = msg.edgeCount;
-  edgeIndices = msg.edgeIndices;
-  config = { ...FORCE_LAYOUT_DEFAULTS, ...msg.config };
-  simAlpha = config.alpha;
-  iteration = 0;
+  start(msg: ForceStartMsg): void {
+  this.positionsBuf = new Float32Array(msg.positions);
+  this.nodeCount = msg.nodeCount;
+  this.edgeCount = msg.edgeCount;
+  this.edgeIndices = msg.edgeIndices;
+  this.config = { ...FORCE_LAYOUT_DEFAULTS, ...msg.config };
+  this.simAlpha = this.config.alpha;
+  this.iterationCount = 0;
 
-  recomputeEffectiveLinkPhysics();
-  recomputeExtentBudgetBaseFromTopology();
-  recomputeExtentBudget();
+  this.recomputeEffectiveLinkPhysics();
+  this.recomputeExtentBudgetBaseFromTopology();
+  this.recomputeExtentBudget();
 
   const coeffs = buildLinkCoeffs(
-    edgeIndices,
-    edgeCount,
-    nodeCount,
-    config.linkStrengthMultiplier,
+    this.edgeIndices,
+    this.edgeCount,
+    this.nodeCount,
+    this.config.linkStrengthMultiplier,
   );
-  linkStrengthBase = coeffs.strength;
-  linkBias = coeffs.bias;
-  edgeWeightsStored =
-    msg.edgeWeights && msg.edgeWeights.length >= edgeCount
+  this.linkStrengthBase = coeffs.strength;
+  this.linkBias = coeffs.bias;
+  this.edgeWeightsStored =
+    msg.edgeWeights && msg.edgeWeights.length >= this.edgeCount
       ? msg.edgeWeights
       : null;
 
   const weighted = buildPerEdgeLinkPhysics(
-    edgeWeightsStored,
-    edgeCount,
-    config.edgeWeightInfluence,
-    linkStrengthBase,
-    effectiveLinkDistance,
+    this.edgeWeightsStored,
+    this.edgeCount,
+    this.config.edgeWeightInfluence,
+    this.linkStrengthBase,
+    this.effectiveLinkDistance,
   );
-  linkStrength = weighted.strength;
-  linkDistancePerEdge = weighted.linkDistancePerEdge;
+  this.linkStrength = weighted.strength;
+  this.linkDistancePerEdge = weighted.linkDistancePerEdge;
 
-  velocitiesX = new Float64Array(nodeCount);
-  velocitiesY = new Float64Array(nodeCount);
-  velocitiesZ = new Float64Array(nodeCount);
+  this.velocitiesX = new Float64Array(this.nodeCount);
+  this.velocitiesY = new Float64Array(this.nodeCount);
+  this.velocitiesZ = new Float64Array(this.nodeCount);
 
-  running = true;
-  tick();
+  this.isRunning = true;
 }
 
-function runLinkPasses(alpha: number): void {
-  const li = Math.max(1, Math.floor(config.linkIterations));
-  const d3Like = config.linkAttractionMode === 'd3_like';
+  runLinkPasses(alpha: number): void {
+  const li = Math.max(1, Math.floor(this.config.linkIterations));
+  const d3Like = this.config.linkAttractionMode === 'd3_like';
   for (let pass = 0; pass < li; pass++) {
     applyLinkPassesSinglePass(
       d3Like,
-      positions,
-      edgeIndices,
-      edgeCount,
-      linkStrength,
-      linkBias,
-      linkDistancePerEdge,
+      this.positionsBuf,
+      this.edgeIndices,
+      this.edgeCount,
+      this.linkStrength,
+      this.linkBias,
+      this.linkDistancePerEdge,
       alpha,
-      velocitiesX,
-      velocitiesY,
-      velocitiesZ,
+      this.velocitiesX,
+      this.velocitiesY,
+      this.velocitiesZ,
     );
   }
 }
 
-/** Barnes–Hut repulsion accumulated into {@link velocitiesX} / Y / Z (d3 charge phase). */
-function accumulateChargeForces(alpha: number): void {
-  const theta2 = config.theta * config.theta;
-  const distMinSq = config.distanceMin * config.distanceMin;
+/** Barnes–Hut repulsion accumulated into {@link this.velocitiesX} / Y / Z (d3 charge phase). */
+  accumulateChargeForces(alpha: number): void {
+  const theta2 = this.config.theta * this.config.theta;
+  const distMinSq = this.config.distanceMin * this.config.distanceMin;
 
   let minX = Infinity;
   let minY = Infinity;
@@ -793,11 +801,11 @@ function accumulateChargeForces(alpha: number): void {
   let maxX = -Infinity;
   let maxY = -Infinity;
   let maxZ = -Infinity;
-  for (let i = 0; i < nodeCount; i++) {
+  for (let i = 0; i < this.nodeCount; i++) {
     const o = i * 3;
-    const x = positions[o];
-    const y = positions[o + 1];
-    const z = positions[o + 2];
+    const x = this.positionsBuf[o];
+    const y = this.positionsBuf[o + 1];
+    const z = this.positionsBuf[o + 2];
     if (x < minX) minX = x;
     if (x > maxX) maxX = x;
     if (y < minY) minY = y;
@@ -813,30 +821,30 @@ function accumulateChargeForces(alpha: number): void {
   const half = Math.max(extent * 0.5 + 1e-3, 1e-2);
 
   const root = makeOctreeNode(cx, cy, cz, half);
-  for (let i = 0; i < nodeCount; i++) {
+  for (let i = 0; i < this.nodeCount; i++) {
     const o = i * 3;
     insertBody(
       root,
       i,
-      positions[o],
-      positions[o + 1],
-      positions[o + 2],
-      effectiveCharge,
+      this.positionsBuf[o],
+      this.positionsBuf[o + 1],
+      this.positionsBuf[o + 2],
+      this.effectiveCharge,
       0,
     );
   }
 
-  const dvx = new Float64Array(nodeCount);
-  const dvy = new Float64Array(nodeCount);
-  const dvz = new Float64Array(nodeCount);
+  const dvx = new Float64Array(this.nodeCount);
+  const dvy = new Float64Array(this.nodeCount);
+  const dvz = new Float64Array(this.nodeCount);
 
-  for (let i = 0; i < nodeCount; i++) {
+  for (let i = 0; i < this.nodeCount; i++) {
     const o = i * 3;
     barnesHutCharge(
       root,
-      positions[o],
-      positions[o + 1],
-      positions[o + 2],
+      this.positionsBuf[o],
+      this.positionsBuf[o + 1],
+      this.positionsBuf[o + 2],
       i,
       alpha,
       theta2,
@@ -847,169 +855,195 @@ function accumulateChargeForces(alpha: number): void {
     );
   }
 
-  for (let i = 0; i < nodeCount; i++) {
-    velocitiesX[i] += dvx[i];
-    velocitiesY[i] += dvy[i];
-    velocitiesZ[i] += dvz[i];
+  for (let i = 0; i < this.nodeCount; i++) {
+    this.velocitiesX[i] += dvx[i];
+    this.velocitiesY[i] += dvy[i];
+    this.velocitiesZ[i] += dvz[i];
   }
 }
 
-function tick(): void {
-  if (!running) return;
+  tick(): void {
+  if (!this.isRunning) return;
 
-  if (nodeCount === 0) {
-    running = false;
-    const positionsCopy = new Float32Array(positions);
+  if (this.nodeCount === 0) {
+    this.isRunning = false;
+    const positionsCopy = new Float32Array(this.positionsBuf);
     const done: ForceStabilizedResult = {
       type: 'stabilized',
       positions: positionsCopy,
       iteration: 0,
     };
-    (self as unknown as Worker).postMessage(done, [positionsCopy.buffer]);
+    this.emit(done);
     return;
   }
 
-  simAlpha += (config.alphaTarget - simAlpha) * config.alphaDecay;
+  this.simAlpha += (this.config.alphaTarget - this.simAlpha) * this.config.alphaDecay;
 
-  const velMult = 1 - config.velocityDecay;
+  const velMult = 1 - this.config.velocityDecay;
 
-  if (config.integrationMode === 'legacy') {
-    accumulateChargeForces(simAlpha);
-    runLinkPasses(simAlpha);
+  if (this.config.integrationMode === 'legacy') {
+    this.accumulateChargeForces(this.simAlpha);
+    this.runLinkPasses(this.simAlpha);
   } else {
-    runLinkPasses(simAlpha);
-    accumulateChargeForces(simAlpha);
+    this.runLinkPasses(this.simAlpha);
+    this.accumulateChargeForces(this.simAlpha);
   }
 
   applyCenterForce(
-    positions,
-    nodeCount,
-    config.centerStrength,
-    config.centerX,
-    config.centerY,
-    config.centerZ,
+    this.positionsBuf,
+    this.nodeCount,
+    this.config.centerStrength,
+    this.config.centerX,
+    this.config.centerY,
+    this.config.centerZ,
   );
 
-  const maxV = config.maxVelocity;
+  const maxV = this.config.maxVelocity;
   let energy = 0;
-  for (let i = 0; i < nodeCount; i++) {
-    velocitiesX[i] *= velMult;
-    velocitiesY[i] *= velMult;
-    velocitiesZ[i] *= velMult;
+  for (let i = 0; i < this.nodeCount; i++) {
+    this.velocitiesX[i] *= velMult;
+    this.velocitiesY[i] *= velMult;
+    this.velocitiesZ[i] *= velMult;
 
     const speed = Math.sqrt(
-      velocitiesX[i] ** 2 + velocitiesY[i] ** 2 + velocitiesZ[i] ** 2,
+      this.velocitiesX[i] ** 2 + this.velocitiesY[i] ** 2 + this.velocitiesZ[i] ** 2,
     );
-    if (config.clampVelocity && speed > maxV) {
+    if (this.config.clampVelocity && speed > maxV) {
       const scale = maxV / speed;
-      velocitiesX[i] *= scale;
-      velocitiesY[i] *= scale;
-      velocitiesZ[i] *= scale;
+      this.velocitiesX[i] *= scale;
+      this.velocitiesY[i] *= scale;
+      this.velocitiesZ[i] *= scale;
     }
 
     const o = i * 3;
-    positions[o] += velocitiesX[i];
-    positions[o + 1] += velocitiesY[i];
-    positions[o + 2] += velocitiesZ[i];
+    this.positionsBuf[o] += this.velocitiesX[i];
+    this.positionsBuf[o + 1] += this.velocitiesY[i];
+    this.positionsBuf[o + 2] += this.velocitiesZ[i];
 
-    energy += velocitiesX[i] ** 2 + velocitiesY[i] ** 2 + velocitiesZ[i] ** 2;
+    energy += this.velocitiesX[i] ** 2 + this.velocitiesY[i] ** 2 + this.velocitiesZ[i] ** 2;
   }
 
+  this.energyValue = energy;
+
   clampBBoxExtent(
-    positions,
-    velocitiesX,
-    velocitiesY,
-    velocitiesZ,
-    nodeCount,
-    extentBudget,
+    this.positionsBuf,
+    this.velocitiesX,
+    this.velocitiesY,
+    this.velocitiesZ,
+    this.nodeCount,
+    this.extentBudget,
   );
 
-  iteration++;
+  this.iterationCount++;
 
-  const cooled = simAlpha < config.alphaMin;
-  const exhausted = iteration >= config.maxIterations;
+  const cooled = this.simAlpha < this.config.alphaMin;
+  const exhausted = this.iterationCount >= this.config.maxIterations;
   // Ignore kinetic energy early while alpha is hot — premature stops froze bad sparse-shell layouts.
   const quiet =
-    simAlpha < 0.08 &&
-    iteration > 150 &&
-    energy < 0.0005 * Math.max(1, nodeCount);
+    this.simAlpha < 0.08 &&
+    this.iterationCount > 150 &&
+    energy < 0.0005 * Math.max(1, this.nodeCount);
 
   if (cooled || exhausted || quiet) {
-    running = false;
-    if (config.recenterOnFinish) {
+    this.isRunning = false;
+    if (this.config.recenterOnFinish) {
       recenter(
-        positions,
-        nodeCount,
-        config.centerX,
-        config.centerY,
-        config.centerZ,
+        this.positionsBuf,
+        this.nodeCount,
+        this.config.centerX,
+        this.config.centerY,
+        this.config.centerZ,
       );
     }
-    const positionsCopy = new Float32Array(positions);
+    const positionsCopy = new Float32Array(this.positionsBuf);
     const done: ForceStabilizedResult = {
       type: 'stabilized',
       positions: positionsCopy,
-      iteration,
+      iteration: this.iterationCount,
     };
-    (self as unknown as Worker).postMessage(done, [positionsCopy.buffer]);
+    this.emit(done);
     return;
   }
 
-  const positionsCopy = new Float32Array(positions);
+  const positionsCopy = new Float32Array(this.positionsBuf);
   const msg: ForceTickResult = {
     type: 'tick',
     positions: positionsCopy,
-    energy,
-    iteration,
+    energy: this.energyValue,
+    iteration: this.iterationCount,
   };
-  (self as unknown as Worker).postMessage(msg, [positionsCopy.buffer]);
+  this.emit(msg);
+  }
 
-  setTimeout(tick, 0);
+  stop(): void {
+    this.isRunning = false;
+  }
+
+  configure(patch: Partial<ForceConfig>): void {
+    if (!patch) return;
+    Object.assign(this.config, patch);
+    const ldChanged = patch.linkDistance !== undefined;
+    const chChanged = patch.chargeStrength !== undefined;
+    const fsChanged = patch.forceScaleMode !== undefined;
+    const ewInfChanged = patch.edgeWeightInfluence !== undefined;
+
+    if (ldChanged || chChanged || fsChanged) {
+      this.recomputeEffectiveLinkPhysics();
+    }
+    if (ldChanged) {
+      this.recomputeExtentBudgetBaseFromTopology();
+      this.recomputeExtentBudget();
+      if (this.isRunning) {
+        this.simAlpha = Math.max(this.simAlpha, this.config.alpha * 0.28);
+      }
+    }
+
+    const rebuildWeighted = ewInfChanged || ldChanged || chChanged || fsChanged;
+    if (rebuildWeighted && this.edgeCount > 0) {
+      const w = buildPerEdgeLinkPhysics(
+        this.edgeWeightsStored,
+        this.edgeCount,
+        this.config.edgeWeightInfluence,
+        this.linkStrengthBase,
+        this.effectiveLinkDistance,
+      );
+      this.linkStrength = w.strength;
+      this.linkDistancePerEdge = w.linkDistancePerEdge;
+    }
+  }
 }
 
-self.onmessage = (e: MessageEvent<ForceRequest>) => {
-  const msg = e.data;
-  switch (msg.type) {
-    case 'start':
-      running = false;
-      start(msg);
-      break;
-    case 'stop':
-      running = false;
-      break;
-    case 'config':
-      if (msg.config) {
-        Object.assign(config, msg.config);
-        const ldChanged = msg.config.linkDistance !== undefined;
-        const chChanged = msg.config.chargeStrength !== undefined;
-        const fsChanged = msg.config.forceScaleMode !== undefined;
-        const ewInfChanged = msg.config.edgeWeightInfluence !== undefined;
+// ── Worker entry point ─────────────────────────────────────────────
 
-        if (ldChanged || chChanged || fsChanged) {
-          recomputeEffectiveLinkPhysics();
-        }
-        if (ldChanged) {
-          recomputeExtentBudgetBaseFromTopology();
-          recomputeExtentBudget();
-          if (running) {
-            simAlpha = Math.max(simAlpha, config.alpha * 0.28);
-          }
-        }
+let active: ForceSimulation | null = null;
 
-        const rebuildWeighted =
-          ewInfChanged || ldChanged || chChanged || fsChanged;
-        if (rebuildWeighted && edgeCount > 0) {
-          const w = buildPerEdgeLinkPhysics(
-            edgeWeightsStored,
-            edgeCount,
-            config.edgeWeightInfluence,
-            linkStrengthBase,
-            effectiveLinkDistance,
-          );
-          linkStrength = w.strength;
-          linkDistancePerEdge = w.linkDistancePerEdge;
-        }
-      }
-      break;
-  }
-};
+function post(result: ForceResponse): void {
+  (self as unknown as Worker).postMessage(result, [result.positions.buffer]);
+}
+
+function schedule(): void {
+  setTimeout(() => {
+    if (!active?.running) return;
+    active.tick();
+    if (active.running) schedule();
+  }, 0);
+}
+
+if (typeof self !== 'undefined' && typeof (self as unknown as Worker).postMessage === 'function') {
+  self.onmessage = (e: MessageEvent<ForceRequest>) => {
+    const msg = e.data;
+    switch (msg.type) {
+      case 'start':
+        active = new ForceSimulation(msg, post);
+        active.tick();
+        if (active.running) schedule();
+        break;
+      case 'stop':
+        if (active) active.stop();
+        break;
+      case 'config':
+        active?.configure(msg.config);
+        break;
+    }
+  };
+}
