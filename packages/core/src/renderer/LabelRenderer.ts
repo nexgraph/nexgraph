@@ -104,6 +104,89 @@ const MAX_CHARS = 500_000;
 /** Max nodes whose labels fit one {@link LabelRenderer.buildLabels} pass (`MAX_CHARS / 20` glyph budget). */
 export const LABEL_MAX_NODES_PER_BUILD = (MAX_CHARS / 20) | 0;
 
+export function selectLabelIndices(
+  labels: string[],
+  sizes: Float32Array,
+  visibleIndices: Uint32Array | null,
+  maxLabels: number,
+  nodeVisibility?: Uint8Array | null,
+): Uint32Array {
+  const limit = Math.max(0, Math.min(maxLabels, LABEL_MAX_NODES_PER_BUILD));
+  if (limit === 0) return new Uint32Array(0);
+  const radius = (idx: number): number =>
+    idx < sizes.length && Number.isFinite(sizes[idx])
+      ? sizes[idx]!
+      : FALLBACK_NODE_RADIUS;
+  const eligible = (idx: number): boolean =>
+    idx < labels.length &&
+    Boolean(labels[idx]) &&
+    !(nodeVisibility && idx < nodeVisibility.length && nodeVisibility[idx] === 0);
+
+  // Min-heap of the current best `limit` nodes; the root is the worst of them.
+  const heapIndex: number[] = [];
+  const heapRadius: number[] = [];
+  const worse = (aIdx: number, aR: number, bIdx: number, bR: number): boolean =>
+    aR < bR || (aR === bR && aIdx > bIdx);
+  const swap = (a: number, b: number): void => {
+    const i = heapIndex[a]!;
+    heapIndex[a] = heapIndex[b]!;
+    heapIndex[b] = i;
+    const r = heapRadius[a]!;
+    heapRadius[a] = heapRadius[b]!;
+    heapRadius[b] = r;
+  };
+  const offer = (idx: number): void => {
+    const r = radius(idx);
+    if (heapIndex.length < limit) {
+      let i = heapIndex.length;
+      heapIndex.push(idx);
+      heapRadius.push(r);
+      while (i > 0) {
+        const parent = (i - 1) >> 1;
+        if (!worse(idx, r, heapIndex[parent]!, heapRadius[parent]!)) break;
+        swap(i, parent);
+        i = parent;
+      }
+      return;
+    }
+    if (worse(idx, r, heapIndex[0]!, heapRadius[0]!)) return;
+    heapIndex[0] = idx;
+    heapRadius[0] = r;
+    let i = 0;
+    for (;;) {
+      const left = i * 2 + 1;
+      const right = left + 1;
+      let worst = i;
+      if (
+        left < heapIndex.length &&
+        worse(heapIndex[left]!, heapRadius[left]!, heapIndex[worst]!, heapRadius[worst]!)
+      ) worst = left;
+      if (
+        right < heapIndex.length &&
+        worse(heapIndex[right]!, heapRadius[right]!, heapIndex[worst]!, heapRadius[worst]!)
+      ) worst = right;
+      if (worst === i) break;
+      swap(i, worst);
+      i = worst;
+    }
+  };
+
+  if (visibleIndices) {
+    for (let i = 0; i < visibleIndices.length; i++) {
+      const idx = visibleIndices[i]!;
+      if (eligible(idx)) offer(idx);
+    }
+  } else {
+    for (let idx = 0; idx < labels.length; idx++) {
+      if (eligible(idx)) offer(idx);
+    }
+  }
+
+  const ranked = heapIndex.map((idx, i) => ({ idx, r: heapRadius[i]! }));
+  ranked.sort((a, b) => b.r - a.r || a.idx - b.idx);
+  return Uint32Array.from(ranked.map((entry) => entry.idx));
+}
+
 /** Fallback when sizes buffer is shorter than node index (aligned with {@link GraphStore} default radius). */
 const FALLBACK_NODE_RADIUS = 1;
 
@@ -214,28 +297,16 @@ export class LabelRenderer {
     maxLabels: number,
     nodeVisibility?: Uint8Array | null,
   ): void {
-    const hardCap = Math.min(maxLabels, MAX_CHARS / 20);
-    const nv = nodeVisibility;
-
-    const hidden = (idx: number): boolean =>
-      nv !== null && nv !== undefined && idx < nv.length && nv[idx] === 0;
-
+    const selected = selectLabelIndices(
+      labels,
+      sizes,
+      visibleIndices,
+      maxLabels,
+      nodeVisibility,
+    );
     let totalChars = 0;
-    let counted = 0;
-
-    if (visibleIndices) {
-      for (let i = 0; i < visibleIndices.length && counted < hardCap; i++) {
-        const idx = visibleIndices[i];
-        if (hidden(idx)) continue;
-        totalChars += labels[idx]?.length ?? 0;
-        counted++;
-      }
-    } else {
-      for (let idx = 0; idx < labels.length && counted < hardCap; idx++) {
-        if (hidden(idx)) continue;
-        totalChars += labels[idx]?.length ?? 0;
-        counted++;
-      }
+    for (let i = 0; i < selected.length; i++) {
+      totalChars += labels[selected[i]!]?.length ?? 0;
     }
 
     if (this.instanceData.length < totalChars * FLOATS_PER_CHAR) {
@@ -249,107 +320,52 @@ export class LabelRenderer {
     /** Baseline lift in em along billboard “up” after world-space anchor lift from sphere radius. */
     const penY = 0.38;
 
-    let emitted = 0;
-
     const nodeR = (idx: number): number =>
       idx < sizes.length ? sizes[idx]! : FALLBACK_NODE_RADIUS;
 
-    if (visibleIndices) {
-      for (let i = 0; i < visibleIndices.length && emitted < hardCap; i++) {
-        const idx = visibleIndices[i];
-        if (hidden(idx)) continue;
+    for (let i = 0; i < selected.length; i++) {
+      const idx = selected[i]!;
+      const text = labels[idx];
+      if (!text) continue;
 
-        const text = labels[idx];
-        if (!text) continue;
+      const px = positions[idx * 3];
+      const py = positions[idx * 3 + 1];
+      const pz = positions[idx * 3 + 2];
+      const nr = nodeR(idx);
 
-        const px = positions[idx * 3];
-        const py = positions[idx * 3 + 1];
-        const pz = positions[idx * 3 + 2];
-        const nr = nodeR(idx);
-
-        let textWidth = 0;
-        for (let c = 0; c < text.length; c++) {
-          const g = this.atlas.glyphs.get(text.charCodeAt(c));
-          if (g) textWidth += g.advance;
-        }
-        let cursorX = -textWidth * 0.5;
-
-        for (let c = 0; c < text.length; c++) {
-          const g = this.atlas.glyphs.get(text.charCodeAt(c)) as
-            | GlyphMetrics
-            | undefined;
-          if (!g) continue;
-
-          const d = this.instanceData;
-          const o = offset * FLOATS_PER_CHAR;
-
-          d[o] = px;
-          d[o + 1] = py;
-          d[o + 2] = pz;
-
-          d[o + 3] = g.x / atlasW;
-          d[o + 4] = g.y / atlasH;
-          d[o + 5] = g.w / atlasW;
-          d[o + 6] = g.h / atlasH;
-
-          d[o + 7] = cursorX;
-          d[o + 8] = penY;
-
-          d[o + 9] = g.advance;
-          d[o + 10] = nr;
-
-          cursorX += g.advance;
-          offset++;
-        }
-        emitted++;
+      let textWidth = 0;
+      for (let c = 0; c < text.length; c++) {
+        const g = this.atlas.glyphs.get(text.charCodeAt(c));
+        if (g) textWidth += g.advance;
       }
-    } else {
-      for (let idx = 0; idx < labels.length && emitted < hardCap; idx++) {
-        if (hidden(idx)) continue;
+      let cursorX = -textWidth * 0.5;
 
-        const text = labels[idx];
-        if (!text) continue;
+      for (let c = 0; c < text.length; c++) {
+        const g = this.atlas.glyphs.get(text.charCodeAt(c)) as
+          | GlyphMetrics
+          | undefined;
+        if (!g) continue;
 
-        const px = positions[idx * 3];
-        const py = positions[idx * 3 + 1];
-        const pz = positions[idx * 3 + 2];
-        const nr = nodeR(idx);
+        const d = this.instanceData;
+        const o = offset * FLOATS_PER_CHAR;
 
-        let textWidth = 0;
-        for (let c = 0; c < text.length; c++) {
-          const g = this.atlas.glyphs.get(text.charCodeAt(c));
-          if (g) textWidth += g.advance;
-        }
-        let cursorX = -textWidth * 0.5;
+        d[o] = px;
+        d[o + 1] = py;
+        d[o + 2] = pz;
 
-        for (let c = 0; c < text.length; c++) {
-          const g = this.atlas.glyphs.get(text.charCodeAt(c)) as
-            | GlyphMetrics
-            | undefined;
-          if (!g) continue;
+        d[o + 3] = g.x / atlasW;
+        d[o + 4] = g.y / atlasH;
+        d[o + 5] = g.w / atlasW;
+        d[o + 6] = g.h / atlasH;
 
-          const d = this.instanceData;
-          const o = offset * FLOATS_PER_CHAR;
+        d[o + 7] = cursorX;
+        d[o + 8] = penY;
 
-          d[o] = px;
-          d[o + 1] = py;
-          d[o + 2] = pz;
+        d[o + 9] = g.advance;
+        d[o + 10] = nr;
 
-          d[o + 3] = g.x / atlasW;
-          d[o + 4] = g.y / atlasH;
-          d[o + 5] = g.w / atlasW;
-          d[o + 6] = g.h / atlasH;
-
-          d[o + 7] = cursorX;
-          d[o + 8] = penY;
-
-          d[o + 9] = g.advance;
-          d[o + 10] = nr;
-
-          cursorX += g.advance;
-          offset++;
-        }
-        emitted++;
+        cursorX += g.advance;
+        offset++;
       }
     }
 
