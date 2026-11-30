@@ -5,6 +5,8 @@ import { FrustumCuller } from './FrustumCuller';
 import { LabelRenderer, LABEL_MAX_NODES_PER_BUILD } from './LabelRenderer';
 import { NodeRenderer } from './NodeRenderer';
 import { OrbitControls } from './OrbitControls';
+import { GpuTimer } from './GpuTimer';
+import { gpuTiming } from './gpuTiming';
 import { RenderLoop } from './RenderLoop';
 import { createSdfAtlas } from './SdfAtlas';
 import { createWebGL2Context, type ContextOptions } from './gl/context';
@@ -197,6 +199,7 @@ export class Renderer {
 
   private readonly parent: HTMLElement;
   private readonly loop: RenderLoop;
+  private readonly gpuTimer: GpuTimer;
   private readonly resizeObserver: ResizeObserver;
   private pixelRatioCap: number;
   private debugOverlay: DebugOverlay | null = null;
@@ -245,6 +248,7 @@ export class Renderer {
     this.parent.appendChild(this.canvas);
 
     this.gl = createWebGL2Context(this.canvas, options.contextOptions);
+    this.gpuTimer = new GpuTimer(this.gl);
     this.backgroundColor = options.backgroundColor;
     this.camera = new Camera();
     this.controls = new OrbitControls(this.canvas, this.camera);
@@ -358,6 +362,7 @@ export class Renderer {
   /** Stop the loop, release all GPU resources, and remove the canvas. */
   dispose(): void {
     this.loop.stop();
+    this.gpuTimer.dispose();
     this.resizeObserver.disconnect();
     this.controls.dispose();
     this.beforeFrameCallback = null;
@@ -439,6 +444,7 @@ export class Renderer {
     }
 
     const gl = this.gl;
+    this.gpuTimer.begin();
     gl.viewport(0, 0, this.width, this.height);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
@@ -596,6 +602,9 @@ export class Renderer {
     if (this.drawCallback) {
       this.drawCallback(gl, this.camera, dt);
     }
+    this.gpuTimer.end();
+    const gpuMs = this.gpuTimer.poll();
+    if (gpuMs !== null) gpuTiming.publish(gpuMs);
 
     if (this.overlay) {
       this.overlay.recordFrame(performance.now() - start);

@@ -38,6 +38,8 @@ Both apps host ten mirrored example pages under `/examples/`, including a 500k-n
 
 Run `npm run bench` for repeatable core microbenchmarks (degree counts, force ticks, label ranking/packing).
 
+The corner meter shows GPU 3D busy time for this page via WebGL2 timer queries when supported, with a frame-load fallback otherwise.
+
 ## Docs
 
 - [Integration guide](./docs/USAGE.md) — package roles, embedding sketches and API notes.

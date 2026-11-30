@@ -1,10 +1,12 @@
 /**
  * Task-Manager-style frame-load meter.
  *
- * Browsers cannot read real GPU utilisation, so this samples `requestAnimationFrame`
- * intervals and presents frame time against a 60 fps budget (100% = 16.7 ms/frame).
- * The visual language is the field-guide palette shared by the playgrounds.
+ * Browsers cannot read total system GPU utilisation, so this prefers WebGL2
+ * timer-query results for this renderer's GPU time. It falls back to frame time
+ * against a 60 fps budget when timer queries are unavailable.
  */
+
+import { gpuLoadPercent, gpuTiming } from '@nexgraph/core';
 
 const CSS_ID = 'ng-gpu-meter-css';
 const HISTORY = 240;
@@ -92,10 +94,10 @@ export function mountGpuMeter(parent: HTMLElement = document.body): GpuMeterHand
   const root = document.createElement('div');
   root.className = 'ng-gpu-meter';
   root.title =
-    'Frame-load proxy: browsers cannot read true GPU utilisation. 100% = 16.7 ms/frame (60 fps).';
+    'GPU 3D busy time for this page via WebGL2 timer queries; falls back to frame load when unavailable. 100% = fully busy.';
   root.innerHTML = `
     <div class="ng-gpu-head">
-      <span class="ng-gpu-label">GPU load</span>
+      <span class="ng-gpu-label">Frame load</span>
       <span class="ng-gpu-value">--%</span>
     </div>
     <svg class="ng-gpu-svg" viewBox="0 0 300 62" preserveAspectRatio="none" aria-hidden="true">
@@ -106,15 +108,18 @@ export function mountGpuMeter(parent: HTMLElement = document.body): GpuMeterHand
     </svg>
     <div class="ng-gpu-foot">
       <span><b class="ng-gpu-fps">--</b> fps</span>
-      <span><b class="ng-gpu-ms">--</b> ms</span>
+      <span><b class="ng-gpu-ms">--</b> ms frame</span>
+      <span><b class="ng-gpu-gpu">--</b> ms gpu</span>
     </div>
     <div class="ng-gpu-name"></div>
   `;
   parent.appendChild(root);
 
   const valueEl = root.querySelector('.ng-gpu-value') as HTMLSpanElement;
+  const labelEl = root.querySelector('.ng-gpu-label') as HTMLSpanElement;
   const fpsEl = root.querySelector('.ng-gpu-fps') as HTMLElement;
   const msEl = root.querySelector('.ng-gpu-ms') as HTMLElement;
+  const gpuEl = root.querySelector('.ng-gpu-gpu') as HTMLElement;
   const nameEl = root.querySelector('.ng-gpu-name') as HTMLDivElement;
   const gpuName = readGpuName();
   nameEl.textContent = gpuName;
@@ -127,6 +132,9 @@ export function mountGpuMeter(parent: HTMLElement = document.body): GpuMeterHand
   let last = 0;
   let lastPaint = 0;
   let smoothMs = FRAME_BUDGET_MS;
+  let smoothGpuMs = 0;
+  let hasGpuTiming = false;
+  let currentLoad = 0;
   let disposed = false;
 
   function paint(): void {
@@ -141,10 +149,12 @@ export function mountGpuMeter(parent: HTMLElement = document.body): GpuMeterHand
     polyline.setAttribute('points', line);
     const firstX = 300 - ((n - 1) / (HISTORY - 1)) * 300;
     polygon.setAttribute('points', `${firstX.toFixed(1)},62 ${line} 300,62`);
-    const load = Math.min(100, Math.max(0, samples[n - 1]));
+    const load = currentLoad;
     valueEl.textContent = `${load.toFixed(0)}%`;
+    labelEl.textContent = hasGpuTiming ? 'GPU 3D' : 'Frame load';
     fpsEl.textContent = String(Math.round(1000 / Math.max(smoothMs, 0.1)));
     msEl.textContent = smoothMs.toFixed(1);
+    gpuEl.textContent = hasGpuTiming ? smoothGpuMs.toFixed(2) : '--';
   }
 
   function tick(now: number): void {
@@ -152,7 +162,20 @@ export function mountGpuMeter(parent: HTMLElement = document.body): GpuMeterHand
     if (last > 0) {
       const dt = Math.min(200, Math.max(1, now - last));
       smoothMs = smoothMs * 0.85 + dt * 0.15;
-      samples.push((dt / FRAME_BUDGET_MS) * 100);
+      const sample = gpuTiming.sample();
+      const fresh = sample !== null && now - sample.at < 1500;
+      hasGpuTiming = fresh;
+      if (fresh && sample) {
+        smoothGpuMs =
+          smoothGpuMs === 0
+            ? sample.ms
+            : smoothGpuMs * 0.8 + sample.ms * 0.2;
+        currentLoad = gpuLoadPercent(smoothGpuMs, smoothMs);
+      } else {
+        smoothGpuMs = 0;
+        currentLoad = Math.min(100, Math.max(0, (dt / FRAME_BUDGET_MS) * 100));
+      }
+      samples.push(currentLoad);
       if (samples.length > HISTORY) samples.shift();
     }
     last = now;
