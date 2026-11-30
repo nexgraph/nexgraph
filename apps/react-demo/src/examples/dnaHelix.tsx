@@ -1,8 +1,8 @@
 import { createRoot } from 'react-dom/client';
 import { NexgraphCanvas } from '@nexgraph/react';
-import { dnaGraph, mountGpuMeter, EXAMPLE_CONFIG } from '@nexgraph/demo-kit';
+import { dnaGraph, mountFpsMeter, EXAMPLE_CONFIG } from '@nexgraph/demo-kit';
 
-mountGpuMeter();
+mountFpsMeter();
 
 const graph = dnaGraph();
 

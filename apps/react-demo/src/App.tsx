@@ -15,7 +15,7 @@ import {
   SettingsPanel,
   buildPositionedGraphJson,
   generateGraphAsync,
-  mountGpuMeter,
+  mountFpsMeter,
   nodeSizeMultiplierFor,
   shapeGraph,
   triggerGraphJsonDownload,
@@ -146,7 +146,7 @@ export function App(): ReactElement {
   const setStatus = useCallback((text: string) => panelRef.current?.setStatus(text), []);
 
   useEffect(() => {
-    const meter = mountGpuMeter();
+    const meter = mountFpsMeter();
     return () => meter.dispose();
   }, []);
 

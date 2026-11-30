@@ -111,8 +111,6 @@ export { ChunkIndex } from './graph/ChunkIndex';
 export type { ChunkRange } from './graph/ChunkIndex';
 export { RenderLoop } from './renderer/RenderLoop';
 export type { FrameCallback } from './renderer/RenderLoop';
-export { gpuTiming, gpuLoadPercent } from './renderer/gpuTiming';
-export { GpuTimer } from './renderer/GpuTimer';
 
 export {
   createWebGL2Context,

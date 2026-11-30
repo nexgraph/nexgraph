@@ -19,7 +19,7 @@ import {
   SettingsPanel,
   buildPositionedGraphJson,
   generateGraphAsync,
-  mountGpuMeter,
+  mountFpsMeter,
   nodeSizeMultiplierFor,
   shapeGraph,
   shapeLabel,
@@ -34,7 +34,7 @@ import {
 
 const root = document.getElementById('app');
 if (!root) throw new Error('#app element not found');
-mountGpuMeter();
+mountFpsMeter();
 
 const renderer = new Renderer({
   parent: root,

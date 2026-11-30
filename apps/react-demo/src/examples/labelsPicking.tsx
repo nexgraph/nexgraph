@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { NexgraphCanvas } from '@nexgraph/react';
-import { ringGraph, mountGpuMeter, EXAMPLE_CONFIG } from '@nexgraph/demo-kit';
+import { ringGraph, mountFpsMeter, EXAMPLE_CONFIG } from '@nexgraph/demo-kit';
 
-mountGpuMeter();
+mountFpsMeter();
 
 const graph = ringGraph(80);
 const colors = new Uint8Array(graph.labels.length * 4);

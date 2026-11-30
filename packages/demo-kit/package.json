@@ -11,7 +11,8 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "ts": "tsc --noEmit"
+    "ts": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@nexgraph/core": "file:../../packages/core"

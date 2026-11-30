@@ -1,9 +1,9 @@
 import { Renderer } from '@nexgraph/core';
 
 const config = EXAMPLE_CONFIG.basic;
-import { cubeGraph, mountGpuMeter, EXAMPLE_CONFIG } from '@nexgraph/demo-kit';
+import { cubeGraph, mountFpsMeter, EXAMPLE_CONFIG } from '@nexgraph/demo-kit';
 
-mountGpuMeter();
+mountFpsMeter();
 
 const stage = document.getElementById('stage');
 if (!stage) throw new Error('#stage element not found');

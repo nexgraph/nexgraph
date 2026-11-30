@@ -1,8 +1,8 @@
 import { createRoot } from 'react-dom/client';
 import { NexgraphCanvas } from '@nexgraph/react';
-import { mountGpuMeter, EXAMPLE_CONFIG } from '@nexgraph/demo-kit';
+import { mountFpsMeter, EXAMPLE_CONFIG } from '@nexgraph/demo-kit';
 
-mountGpuMeter();
+mountFpsMeter();
 
 // Topology only: no xyz in the source data. The parser seeds positions.
 const NODE_COUNT = 32;

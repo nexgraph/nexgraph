@@ -2,10 +2,10 @@ import { Renderer } from '@nexgraph/core';
 import {
   EXAMPLE_CONFIG,
   generateBloomGraph,
-  mountGpuMeter,
+  mountFpsMeter,
 } from '@nexgraph/demo-kit';
 
-mountGpuMeter();
+mountFpsMeter();
 
 const config = EXAMPLE_CONFIG.bloom;
 const stage = document.getElementById('stage');

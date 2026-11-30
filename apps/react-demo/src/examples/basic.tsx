@@ -1,8 +1,8 @@
 import { createRoot } from 'react-dom/client';
 import { NexgraphCanvas } from '@nexgraph/react';
-import { cubeGraph, mountGpuMeter, EXAMPLE_CONFIG } from '@nexgraph/demo-kit';
+import { cubeGraph, mountFpsMeter, EXAMPLE_CONFIG } from '@nexgraph/demo-kit';
 
-mountGpuMeter();
+mountFpsMeter();
 
 const { positions, edgeIndices, labels } = cubeGraph();
 const sizes = new Float32Array(labels.length).fill(EXAMPLE_CONFIG.basic.nodeSize ?? 1);

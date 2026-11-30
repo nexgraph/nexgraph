@@ -4,9 +4,9 @@ import {
   parseGraphAsync,
   createForceConfigPreset,
 } from '@nexgraph/core';
-import { mountGpuMeter, EXAMPLE_CONFIG } from '@nexgraph/demo-kit';
+import { mountFpsMeter, EXAMPLE_CONFIG } from '@nexgraph/demo-kit';
 
-mountGpuMeter();
+mountFpsMeter();
 
 const stage = document.getElementById('stage');
 if (!stage) throw new Error('#stage element not found');

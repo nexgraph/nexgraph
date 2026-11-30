@@ -4,10 +4,10 @@ import { NexgraphCanvas } from '@nexgraph/react';
 import {
   EXAMPLE_CONFIG,
   generateStressGraph,
-  mountGpuMeter,
+  mountFpsMeter,
 } from '@nexgraph/demo-kit';
 
-mountGpuMeter();
+mountFpsMeter();
 
 const config = EXAMPLE_CONFIG.stress;
 

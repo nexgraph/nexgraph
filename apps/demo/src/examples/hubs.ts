@@ -1,7 +1,7 @@
 import { Renderer } from '@nexgraph/core';
-import { hubGraph, mountGpuMeter, EXAMPLE_CONFIG } from '@nexgraph/demo-kit';
+import { hubGraph, mountFpsMeter, EXAMPLE_CONFIG } from '@nexgraph/demo-kit';
 
-mountGpuMeter();
+mountFpsMeter();
 
 const stage = document.getElementById('stage');
 if (!stage) throw new Error('#stage element not found');
