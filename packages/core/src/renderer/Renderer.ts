@@ -7,6 +7,7 @@ import { NodeRenderer } from './NodeRenderer';
 import { OrbitControls } from './OrbitControls';
 import { RenderLoop } from './RenderLoop';
 import { createSdfAtlas } from './SdfAtlas';
+import { loadLabelFont, resolveLabelFont, type LabelFontOptions } from './labelFont';
 import { createWebGL2Context, type ContextOptions } from './gl/context';
 import {
   normalizeBackgroundColor,
@@ -113,6 +114,12 @@ export interface RendererOptions {
    * `snapBack` restores the original position on release. @defaultValue 'off'
    */
   nodeDragMode?: NodeDragMode;
+  /**
+   * Font for node labels. Defaults to the bundled Ubuntu Medium; labels use a system
+   * sans-serif until the font has loaded, then the glyph atlas is rebuilt.
+   * Change it later with {@link Renderer.setLabelFont}.
+   */
+  labelFont?: LabelFontOptions;
 }
 
 /**
@@ -209,6 +216,8 @@ export class Renderer {
   private nodeRenderer: NodeRenderer | null = null;
   private edgeRenderer: EdgeRenderer | null = null;
   private labelRenderer: LabelRenderer | null = null;
+  private labelFontEpoch = 0;
+  private disposed = false;
   private drawCallback: DrawCallback | null = null;
   private beforeFrameCallback: BeforeFrameCallback | null = null;
   private labelsVisible = true;
@@ -267,8 +276,16 @@ export class Renderer {
       this.edgeRenderer = new EdgeRenderer(this.gl, gpuBuf);
     }
 
-    const atlas = createSdfAtlas(this.gl);
+    // Draw labels right away with whatever the browser has (a system sans while a web font
+    // loads), then rebuild the atlas once the requested font is ready.
+    const atlas = createSdfAtlas(this.gl, resolveLabelFont(options.labelFont));
     this.labelRenderer = new LabelRenderer(this.gl, atlas);
+    const initialFontEpoch = ++this.labelFontEpoch;
+    void loadLabelFont(options.labelFont).then((changed) => {
+      if (changed && initialFontEpoch === this.labelFontEpoch) {
+        this.rebuildLabelAtlas(options.labelFont);
+      }
+    });
 
     this.picking = new PickingSystem(this.canvas);
     this.nodeDrag = new NodeDragController(
@@ -330,6 +347,28 @@ export class Renderer {
     this.beforeFrameCallback = callback;
   }
 
+  /**
+   * Change the label font. The font (bundled Ubuntu, a `@font-face` already on the page,
+   * or `url`) is loaded first and the glyph atlas rebuilt once, so labels keep the old
+   * look until the new font is ready. Resolves after the swap; never rejects: if the font
+   * cannot be loaded, labels use the sans-serif fallback and a warning is logged.
+   * A later call supersedes an earlier one that is still loading.
+   */
+  async setLabelFont(font?: LabelFontOptions): Promise<void> {
+    const epoch = ++this.labelFontEpoch;
+    await loadLabelFont(font);
+    if (epoch !== this.labelFontEpoch) return;
+    this.rebuildLabelAtlas(font);
+  }
+
+  private rebuildLabelAtlas(font?: LabelFontOptions): void {
+    if (this.disposed || !this.labelRenderer) return;
+    this.labelRenderer.setAtlas(createSdfAtlas(this.gl, resolveLabelFont(font)));
+    // Quad sizes and offsets come from the atlas, so repack on the next frame.
+    this.lastLabelPositionVersion = -1;
+    this.lastLabelSizeVersion = -1;
+  }
+
   /** Show or hide node labels. */
   setLabelsVisible(visible: boolean): void {
     if (visible && !this.labelsVisible) {
@@ -385,6 +424,7 @@ export class Renderer {
 
   /** Stop the loop, release all GPU resources, and remove the canvas. */
   dispose(): void {
+    this.disposed = true;
     this.loop.stop();
     this.resizeObserver.disconnect();
     this.controls.dispose();

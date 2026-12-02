@@ -92,6 +92,12 @@ void loadJson(
 
 ---
 
+## Label font
+
+Labels use the bundled **Ubuntu Medium** by default (a system sans-serif shows until it has loaded). Use another font with `new Renderer({ parent, labelFont: { family: 'Inter', weight: 600, url: '/fonts/inter-600.woff2' } })` or `await renderer.setLabelFont({ family: 'system-ui', weight: 600 })` later; `url` is optional (without it the family comes from system fonts or your own `@font-face`). Only printable ASCII is in the label atlas.
+
+---
+
 ## Documentation & demos
 
 - Monorepo **integration guide** (roles of packages, longer sketches): [USAGE.md](https://github.com/nexgraph/nexgraph/blob/main/docs/USAGE.md) in the repo.
@@ -104,3 +110,5 @@ void loadJson(
 ## License
 
 MIT © see [`LICENSE`](https://github.com/nexgraph/nexgraph/blob/main/LICENSE) in the repository.
+
+The bundled default label font, **Ubuntu Medium** (© 2011 Canonical Ltd.), is licensed under the [Ubuntu Font Licence 1.0](./licenses/UBUNTU-FONT-LICENCE.txt) (see [`licenses/`](./licenses)).

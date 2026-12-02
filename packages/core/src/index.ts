@@ -105,6 +105,13 @@ export {
   LABEL_MAX_NODES_PER_BUILD,
 } from './renderer/LabelRenderer';
 export { createSdfAtlas, measureText } from './renderer/SdfAtlas';
+export {
+  loadLabelFont,
+  resolveLabelFont,
+  DEFAULT_LABEL_FONT_FAMILY,
+  DEFAULT_LABEL_FONT_WEIGHT,
+} from './renderer/labelFont';
+export type { LabelFontOptions } from './renderer/labelFont';
 export type { SdfAtlasData, GlyphMetrics } from './renderer/SdfAtlas';
 export { FrustumCuller } from './renderer/FrustumCuller';
 export { ChunkIndex } from './graph/ChunkIndex';

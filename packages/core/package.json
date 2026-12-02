@@ -11,7 +11,7 @@
     "layout",
     "gpu"
   ],
-  "license": "MIT",
+  "license": "MIT AND Ubuntu-font-1.0",
   "sideEffects": false,
   "type": "module",
   "exports": {
@@ -26,6 +26,7 @@
   "files": [
     "dist",
     "LICENSE",
+    "licenses",
     "README.md"
   ],
   "scripts": {

@@ -63,11 +63,16 @@ export function createSdfAtlas(
 ): SdfAtlasData {
   const fontFamily = options.fontFamily ?? SYSTEM_SANS_STACK;
   const fontWeight = options.fontWeight ?? 600;
-  const font = `${fontWeight} ${SDF_FONT_SIZE}px ${fontFamily}`;
+  let font = `${fontWeight} ${SDF_FONT_SIZE}px ${fontFamily}`;
 
   const canvas = document.createElement('canvas');
   const measureCtx = canvas.getContext('2d')!;
   measureCtx.font = font;
+  // Canvas silently ignores an unparsable font string and keeps "10px sans-serif".
+  if (!measureCtx.font.includes(`${SDF_FONT_SIZE}px`)) {
+    font = `600 ${SDF_FONT_SIZE}px ${SYSTEM_SANS_STACK}`;
+    measureCtx.font = font;
+  }
 
   const fm = measureCtx.measureText('Hg');
   const ascent = Math.ceil(fm.fontBoundingBoxAscent ?? SDF_FONT_SIZE * 0.95);

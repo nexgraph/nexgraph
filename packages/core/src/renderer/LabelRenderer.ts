@@ -311,7 +311,7 @@ export class LabelRenderer {
 
   constructor(
     private readonly gl: WebGL2RenderingContext,
-    private readonly atlas: SdfAtlasData,
+    private atlas: SdfAtlasData,
   ) {
     this.labelLineHeightEm = atlas.lineHeight;
     this.program = linkProgram(gl, VERT, FRAG);
@@ -355,6 +355,19 @@ export class LabelRenderer {
     gl.vertexAttribDivisor(5, 1);
 
     gl.bindVertexArray(null);
+  }
+
+  /**
+   * Swap in a rebuilt glyph atlas (e.g. after a font change) and free the old texture.
+   * The caller must rebuild the instance buffer with {@link buildLabels}, because quad
+   * sizes and offsets come from the atlas metrics.
+   */
+  setAtlas(atlas: SdfAtlasData): void {
+    if (atlas === this.atlas) return;
+    this.gl.deleteTexture(this.atlas.texture);
+    this.atlas = atlas;
+    this.labelLineHeightEm = atlas.lineHeight;
+    this.charCount = 0;
   }
 
   /**
@@ -457,5 +470,6 @@ export class LabelRenderer {
     gl.deleteBuffer(this.instanceBuffer);
     gl.deleteVertexArray(this.vao);
     gl.deleteProgram(this.program);
+    gl.deleteTexture(this.atlas.texture);
   }
 }
