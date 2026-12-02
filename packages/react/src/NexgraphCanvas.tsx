@@ -525,8 +525,8 @@ export const NexgraphCanvas = forwardRef<
       nodeDragMode,
     });
 
-    r.setNodeDragPinCallback((indices, pinned) =>
-      forceLayout.setPinned(indices, pinned),
+    r.setNodeDragPinCallback((indices, pinned, positions) =>
+      forceLayout.setPinned(indices, pinned, positions),
     );
 
     forceLayout.onTick = (positions) => {

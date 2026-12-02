@@ -40,7 +40,17 @@ class FakeCanvas {
   }
 }
 
-function setup(mode: 'pin' | 'snapBack') {
+interface UpdateCall {
+  positions: Float32Array;
+  range?: { start: number; count: number };
+}
+interface PinCall {
+  indices: number[];
+  pinned: boolean;
+  positions?: Float32Array;
+}
+
+function setup(mode: 'pin' | 'snapBack' | 'off') {
   const canvas = new FakeCanvas();
   const camera = new Camera();
   camera.state.target.set([0, 0, 0]);
@@ -53,13 +63,19 @@ function setup(mode: 'pin' | 'snapBack') {
   camera.update(1);
 
   const positions = Float32Array.from([1, 2, 0, 5, 6, 0]);
-  const updates: Float32Array[] = [];
-  const pins: Array<[number[], boolean]> = [];
+  const updates: UpdateCall[] = [];
+  const pins: PinCall[] = [];
   const target: NodeDragTarget = {
     camera,
     graph: { positions, nodeCount: 2 },
-    updatePositions: (p) => updates.push(new Float32Array(p)),
-    setPinned: (indices, pinned) => pins.push([indices, pinned]),
+    updatePositions: (p, range) =>
+      updates.push({ positions: new Float32Array(p), range }),
+    setPinned: (indices, pinned, p) =>
+      pins.push({
+        indices,
+        pinned,
+        positions: p ? Float32Array.from(p) : undefined,
+      }),
   };
   const picking = { hoveredNode: 0 } as unknown as PickingSystem;
   const controller = new NodeDragController(
@@ -79,9 +95,42 @@ describe('NodeDragController', () => {
     canvas.dispatch('pointerup', 100, 50, 0);
 
     expect(controller.dragging).toBe(false);
-    expect(pins).toEqual([[[0], true], [[0], true]]);
-    expect(updates.at(-1)?.[0]).toBeCloseTo(11, 3);
-    expect(updates.at(-1)?.[3]).toBe(5);
+    expect(pins.map((p) => [p.indices, p.pinned])).toEqual([
+      [[0], true],
+      [[0], true],
+      [[0], true],
+    ]);
+    expect(updates.at(-1)?.range).toEqual({ start: 0, count: 1 });
+    expect(updates.at(-1)?.positions[0]).toBeCloseTo(11, 3);
+    expect(updates.at(-1)?.positions[1]).toBeCloseTo(2, 3);
+  });
+
+  it('sends dragged coordinates to the layout on every move', () => {
+    const { canvas, pins } = setup('pin');
+    canvas.dispatch('pointerdown', 50, 50, 1);
+    expect(Array.from(pins.at(-1)!.positions!)).toEqual([1, 2, 0]);
+
+    canvas.dispatch('pointermove', 75, 50, 1);
+    expect(pins.at(-1)?.pinned).toBe(true);
+    expect(pins.at(-1)!.positions![0]).toBeCloseTo(6, 3);
+
+    canvas.dispatch('pointermove', 100, 50, 1);
+    expect(pins.at(-1)!.positions![0]).toBeCloseTo(11, 3);
+    canvas.dispatch('pointerup', 100, 50, 0);
+    expect(pins.at(-1)!.positions![0]).toBeCloseTo(11, 3);
+  });
+
+  it('uploads only the dragged node so other positions are not overwritten', () => {
+    const { canvas, updates } = setup('pin');
+    canvas.dispatch('pointerdown', 50, 50, 1);
+    canvas.dispatch('pointermove', 100, 50, 1);
+    canvas.dispatch('pointerup', 100, 50, 0);
+
+    expect(updates.length).toBeGreaterThan(0);
+    for (const u of updates) {
+      expect(u.range).toEqual({ start: 0, count: 1 });
+      expect(u.positions.length).toBe(3);
+    }
   });
 
   it('restores the original position when mode is snapBack', () => {
@@ -91,8 +140,25 @@ describe('NodeDragController', () => {
     canvas.dispatch('pointerup', 100, 50, 0);
 
     expect(controller.dragging).toBe(false);
-    expect(pins.at(-1)).toEqual([[0], false]);
-    expect(updates.at(-1)?.[0]).toBeCloseTo(1, 4);
-    expect(updates.at(-1)?.[1]).toBeCloseTo(2, 4);
+    expect(pins.at(-1)?.pinned).toBe(false);
+    expect(Array.from(pins.at(-1)!.positions!)).toEqual([1, 2, 0]);
+    expect(updates.at(-1)?.positions[0]).toBeCloseTo(1, 4);
+    expect(updates.at(-1)?.positions[1]).toBeCloseTo(2, 4);
+  });
+
+  it('honours a mode change after construction', () => {
+    const { canvas, controller, pins } = setup('off');
+    canvas.dispatch('pointerdown', 50, 50, 1);
+    expect(controller.dragging).toBe(false);
+    expect(pins).toEqual([]);
+
+    controller.mode = 'pin';
+    canvas.dispatch('pointerdown', 50, 50, 1);
+    expect(controller.dragging).toBe(true);
+    canvas.dispatch('pointerup', 50, 50, 0);
+
+    controller.mode = 'off';
+    canvas.dispatch('pointerdown', 50, 50, 1);
+    expect(controller.dragging).toBe(false);
   });
 });

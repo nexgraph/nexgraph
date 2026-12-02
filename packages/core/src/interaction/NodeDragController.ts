@@ -9,8 +9,17 @@ export type NodeDragMode = 'off' | 'pin' | 'snapBack';
 export interface NodeDragTarget {
   camera: Camera;
   graph: { positions: Float32Array; nodeCount: number };
-  updatePositions(positions: Float32Array): void;
-  setPinned(indices: number[], pinned: boolean): void;
+  /** Upload positions; with `range`, `positions` holds just that slice (starting at index 0). */
+  updatePositions(
+    positions: Float32Array,
+    range?: { start: number; count: number },
+  ): void;
+  /** Pin or release nodes; `positions` (x, y, z per index) moves them in the layout worker too. */
+  setPinned(
+    indices: number[],
+    pinned: boolean,
+    positions?: ArrayLike<number>,
+  ): void;
 }
 
 /**
@@ -25,7 +34,7 @@ export class NodeDragController {
   private readonly original = new Float32Array(3);
   private readonly startHit = new Float32Array(3);
   private readonly currentHit = new Float32Array(3);
-  private nextPositions = new Float32Array(0);
+  private readonly nodePosition = new Float32Array(3);
   private pointerId: number | null = null;
 
   constructor(
@@ -33,7 +42,6 @@ export class NodeDragController {
     private readonly target: NodeDragTarget,
     private readonly picking: PickingSystem,
   ) {
-    this.nextPositions = new Float32Array(target.graph.nodeCount * 3);
     element.addEventListener('pointerdown', this.onPointerDown, true);
     element.addEventListener('pointermove', this.onPointerMove, true);
     element.addEventListener('pointerup', this.onPointerUp, true);
@@ -73,15 +81,11 @@ export class NodeDragController {
 
     this.draggingNode = node;
     this.pointerId = e.pointerId;
-    const liveCount = this.target.graph.nodeCount;
-    if (this.nextPositions.length < liveCount * 3) {
-      this.nextPositions = new Float32Array(liveCount * 3);
-    }
-    this.nextPositions.set(this.target.graph.positions.subarray(0, liveCount * 3));
     this.original[0] = anchor[0]!;
     this.original[1] = anchor[1]!;
     this.original[2] = anchor[2]!;
-    this.target.setPinned([node], true);
+    this.nodePosition.set(this.original);
+    this.target.setPinned([node], true, this.nodePosition);
     try {
       this.element.setPointerCapture?.(e.pointerId);
     } catch {
@@ -102,8 +106,12 @@ export class NodeDragController {
     ) return;
 
     const node = this.draggingNode;
-    applyNodeDragDelta(this.original, this.startHit, this.currentHit, this.nextPositions.subarray(node * 3, node * 3 + 3));
-    this.target.updatePositions(this.nextPositions);
+    applyNodeDragDelta(this.original, this.startHit, this.currentHit, this.nodePosition);
+    // Only the dragged node is written: a full-buffer upload would clobber positions the layout
+    // worker has produced since the drag started. The worker gets the same coordinates so its
+    // next tick does not snap the node back.
+    this.target.updatePositions(this.nodePosition, { start: node, count: 1 });
+    this.target.setPinned([node], true, this.nodePosition);
     e.preventDefault();
     e.stopImmediatePropagation();
   };
@@ -111,13 +119,9 @@ export class NodeDragController {
   private onPointerUp = (e: PointerEvent): void => {
     if (this.draggingNode === null || e.pointerId !== this.pointerId) return;
     const node = this.draggingNode;
-    if (this.mode === 'snapBack') {
-      this.nextPositions[node * 3] = this.original[0]!;
-      this.nextPositions[node * 3 + 1] = this.original[1]!;
-      this.nextPositions[node * 3 + 2] = this.original[2]!;
-    }
-    this.target.setPinned([node], this.mode === 'pin');
-    this.target.updatePositions(this.nextPositions);
+    if (this.mode === 'snapBack') this.nodePosition.set(this.original);
+    this.target.setPinned([node], this.mode === 'pin', this.nodePosition);
+    this.target.updatePositions(this.nodePosition, { start: node, count: 1 });
     try {
       this.element.releasePointerCapture?.(e.pointerId);
     } catch {

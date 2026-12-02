@@ -142,6 +142,11 @@ export interface ForcePinMsg {
   type: 'pin';
   indices: Uint32Array;
   pinned: boolean;
+  /**
+   * Optional world positions (x, y, z per entry of `indices`) the worker adopts before pinning,
+   * so a dragged node is held where the user put it instead of snapping back on the next tick.
+   */
+  positions?: Float32Array;
 }
 
 export type ForceRequest = ForceStartMsg | ForceStopMsg | ForceConfigMsg | ForcePinMsg;
@@ -693,10 +698,23 @@ export class ForceSimulation {
   get iteration(): number { return this.iterationCount; }
   get energy(): number { return this.energyValue; }
 
-  setPinned(indices: ArrayLike<number>, pinned: boolean): void {
+  setPinned(
+    indices: ArrayLike<number>,
+    pinned: boolean,
+    positions?: ArrayLike<number>,
+  ): void {
     for (let i = 0; i < indices.length; i++) {
       const idx = indices[i]!;
       if (!Number.isInteger(idx) || idx < 0 || idx >= this.nodeCount) continue;
+      if (positions && positions.length >= (i + 1) * 3) {
+        const o = idx * 3;
+        this.positionsBuf[o] = positions[i * 3]!;
+        this.positionsBuf[o + 1] = positions[i * 3 + 1]!;
+        this.positionsBuf[o + 2] = positions[i * 3 + 2]!;
+        this.velocitiesX[idx] = 0;
+        this.velocitiesY[idx] = 0;
+        this.velocitiesZ[idx] = 0;
+      }
       if (pinned) this.pinnedIndices.add(idx);
       else this.pinnedIndices.delete(idx);
     }
@@ -1177,7 +1195,7 @@ if (typeof self !== 'undefined' && typeof (self as unknown as Worker).postMessag
         active?.configure(msg.config);
         break;
       case 'pin':
-        active?.setPinned(msg.indices, msg.pinned);
+        active?.setPinned(msg.indices, msg.pinned, msg.positions);
         break;
     }
   };

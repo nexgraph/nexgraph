@@ -75,6 +75,36 @@ describe('ForceSimulation', () => {
     ]);
   });
 
+  it('holds a node at the coordinates it was pinned to', () => {
+    const sim = new ForceSimulation(makeStart(), () => {});
+    sim.tick();
+    sim.setPinned([1], true, [42, -7, 3]);
+
+    for (let i = 0; i < 5; i++) sim.tick();
+
+    expect(Array.from(sim.positions.slice(3, 6))).toEqual([42, -7, 3]);
+  });
+
+  it('keeps moving a pinned node when new coordinates arrive', () => {
+    const sim = new ForceSimulation(makeStart(), () => {});
+    sim.setPinned([1], true, [20, 0, 0]);
+    sim.tick();
+    sim.setPinned([1], true, [30, 5, 0]);
+    sim.tick();
+
+    expect(Array.from(sim.positions.slice(3, 6))).toEqual([30, 5, 0]);
+  });
+
+  it('moves a node on release without pinning it when positions are given', () => {
+    const sim = new ForceSimulation(makeStart(), () => {});
+    sim.setPinned([1], true, [20, 0, 0]);
+    sim.setPinned([1], false, [10, 0, 0]);
+
+    expect(Array.from(sim.positions.slice(3, 6))).toEqual([10, 0, 0]);
+    sim.tick();
+    expect(Array.from(sim.positions.slice(3, 6))).not.toEqual([10, 0, 0]);
+  });
+
   it('recenters the centroid on finish when nothing is pinned', () => {
     const start: ForceStartMsg = {
       ...makeStart(),

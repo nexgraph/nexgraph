@@ -1,0 +1,61 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ForceLayout } from './ForceLayout';
+
+class FakeWorker {
+  static instances: FakeWorker[] = [];
+  messages: unknown[] = [];
+  onmessage: ((e: MessageEvent) => void) | null = null;
+  onerror: (() => void) | null = null;
+  constructor() {
+    FakeWorker.instances.push(this);
+  }
+  postMessage(msg: unknown): void {
+    this.messages.push(msg);
+  }
+  terminate(): void {}
+}
+
+function startLayout(): { layout: ForceLayout; worker: FakeWorker } {
+  vi.stubGlobal('Worker', FakeWorker);
+  FakeWorker.instances = [];
+  const layout = new ForceLayout();
+  layout.start(
+    Float32Array.from([0, 0, 0, 1, 0, 0]),
+    Uint32Array.from([0, 1]),
+    2,
+    1,
+  );
+  return { layout, worker: FakeWorker.instances[0]! };
+}
+
+describe('ForceLayout.setPinned', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('forwards dragged positions to the worker', () => {
+    const { layout, worker } = startLayout();
+    layout.setPinned([1], true, [4, 5, 6]);
+
+    const msg = worker.messages.at(-1) as {
+      type: string;
+      indices: Uint32Array;
+      pinned: boolean;
+      positions?: Float32Array;
+    };
+    expect(msg.type).toBe('pin');
+    expect(Array.from(msg.indices)).toEqual([1]);
+    expect(msg.pinned).toBe(true);
+    expect(Array.from(msg.positions!)).toEqual([4, 5, 6]);
+  });
+
+  it('omits positions when none are given or the array is too short', () => {
+    const { layout, worker } = startLayout();
+    layout.pin(0);
+    layout.setPinned([0, 1], true, [1, 2, 3]);
+
+    for (const raw of worker.messages.slice(1)) {
+      expect((raw as { positions?: Float32Array }).positions).toBeUndefined();
+    }
+  });
+});

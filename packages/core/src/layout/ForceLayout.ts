@@ -1,4 +1,9 @@
-import type { ForceConfig, ForceStartMsg, ForceResponse } from './ForceWorker';
+import type {
+  ForceConfig,
+  ForcePinMsg,
+  ForceStartMsg,
+  ForceResponse,
+} from './ForceWorker';
 import { FORCE_LAYOUT_DEFAULTS } from './ForceWorker';
 
 export type { ForceConfig } from './ForceWorker';
@@ -125,13 +130,24 @@ export class ForceLayout {
     this.worker.postMessage({ type: 'config', config: patch });
   }
 
-  /** Pin nodes so the layout keeps them at their current world positions. */
-  setPinned(indices: ArrayLike<number>, pinned: boolean): void {
-    this.worker?.postMessage({
+  /**
+   * Pin nodes so the layout keeps them at their current world positions.
+   * Pass `positions` (x, y, z per index) to move the nodes in the worker first, e.g. while dragging.
+   */
+  setPinned(
+    indices: ArrayLike<number>,
+    pinned: boolean,
+    positions?: ArrayLike<number>,
+  ): void {
+    const msg: ForcePinMsg = {
       type: 'pin',
       indices: Uint32Array.from(indices),
       pinned,
-    });
+    };
+    if (positions && positions.length >= indices.length * 3) {
+      msg.positions = Float32Array.from(positions);
+    }
+    this.worker?.postMessage(msg);
   }
 
   /** Convenience wrapper for pinning a single node. */

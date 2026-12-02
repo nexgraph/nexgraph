@@ -146,7 +146,9 @@ export class Renderer {
   readonly picking: PickingSystem;
   /** Pointer drag on node billboards. */
   readonly nodeDrag: NodeDragController;
-  private nodeDragPinCallback: ((indices: number[], pinned: boolean) => void) | null = null;
+  private nodeDragPinCallback:
+    | ((indices: number[], pinned: boolean, positions?: ArrayLike<number>) => void)
+    | null = null;
   /** LOD controller — configure edge budgets, fading, sampling. */
   readonly lod: LODController;
 
@@ -270,9 +272,10 @@ export class Renderer {
       {
         camera: this.camera,
         graph: this.graph,
-        updatePositions: (positions) => this.graph.updatePositions(positions),
-        setPinned: (indices, pinned) =>
-          this.nodeDragPinCallback?.(indices, pinned),
+        updatePositions: (positions, range) =>
+          this.graph.updatePositions(positions, range),
+        setPinned: (indices, pinned, positions) =>
+          this.nodeDragPinCallback?.(indices, pinned, positions),
       },
       this.picking,
     );
@@ -287,7 +290,9 @@ export class Renderer {
 
   /** Register a callback for node pin changes initiated by dragging. */
   setNodeDragPinCallback(
-    callback: ((indices: number[], pinned: boolean) => void) | null,
+    callback:
+      | ((indices: number[], pinned: boolean, positions?: ArrayLike<number>) => void)
+      | null,
   ): void {
     this.nodeDragPinCallback = callback;
   }

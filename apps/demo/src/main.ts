@@ -197,8 +197,8 @@ function applyGraphFilterMasks(): void {
 
 const axes = new AxesGrid(renderer.gl);
 const forceLayout = new ForceLayout();
-renderer.setNodeDragPinCallback((indices, pinned) =>
-  forceLayout.setPinned(indices, pinned),
+renderer.setNodeDragPinCallback((indices, pinned, positions) =>
+  forceLayout.setPinned(indices, pinned, positions),
 );
 /** Physics worker ticks are sparse vs render FPS — blend toward latest worker snapshot for large graphs. */
 function shouldSmoothLayoutMotion(): boolean {
