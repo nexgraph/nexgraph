@@ -285,6 +285,37 @@ export function packLabelInstances(
   return { data, charCount: offset };
 }
 
+// ── GL state ───────────────────────────────────────────────────────
+
+/**
+ * The blend and depth state `createWebGL2Context` establishes and every pass in {@link Renderer}
+ * assumes: straight-alpha blending (separate alpha equation, so the canvas alpha channel stays
+ * correct for transparent / premultiplied canvases), depth test `LEQUAL`, depth writes on.
+ */
+function applyBaselineBlendAndDepth(gl: WebGL2RenderingContext): void {
+  gl.enable(gl.BLEND);
+  gl.blendFuncSeparate(
+    gl.SRC_ALPHA,
+    gl.ONE_MINUS_SRC_ALPHA,
+    gl.ONE,
+    gl.ONE_MINUS_SRC_ALPHA,
+  );
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LEQUAL);
+  gl.depthMask(true);
+}
+
+/** Labels test against node/edge depth but never write it. */
+export function beginLabelDrawState(gl: WebGL2RenderingContext): void {
+  applyBaselineBlendAndDepth(gl);
+  gl.depthMask(false);
+}
+
+/** Put blend and depth back to the baseline so a `setDrawCallback` hook starts from known state. */
+export function endLabelDrawState(gl: WebGL2RenderingContext): void {
+  applyBaselineBlendAndDepth(gl);
+}
+
 // ── Renderer ───────────────────────────────────────────────────────
 
 export class LabelRenderer {
@@ -453,20 +484,8 @@ export class LabelRenderer {
 
     const gl = this.gl;
 
-    // Straight-alpha colour blend with a separate alpha equation, so the canvas alpha
-    // channel stays correct for transparent / premultiplied canvases.
-    gl.enable(gl.BLEND);
-    gl.blendFuncSeparate(
-      gl.SRC_ALPHA,
-      gl.ONE_MINUS_SRC_ALPHA,
-      gl.ONE,
-      gl.ONE_MINUS_SRC_ALPHA,
-    );
-
     // Respect depth from nodes/edges so labels behind nearer geometry stay hidden.
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthFunc(gl.LEQUAL);
-    gl.depthMask(false);
+    beginLabelDrawState(gl);
 
     gl.useProgram(this.program);
     gl.uniformMatrix4fv(this.uniforms.u_view, false, camera.view);
@@ -513,14 +532,7 @@ export class LabelRenderer {
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.charCount);
     gl.bindVertexArray(null);
 
-    gl.depthMask(true);
-    gl.enable(gl.BLEND);
-    gl.blendFuncSeparate(
-      gl.SRC_ALPHA,
-      gl.ONE_MINUS_SRC_ALPHA,
-      gl.ONE,
-      gl.ONE_MINUS_SRC_ALPHA,
-    );
+    endLabelDrawState(gl);
   }
 
   dispose(): void {
