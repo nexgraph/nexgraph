@@ -36,12 +36,71 @@ The primary export is **`NexgraphCanvas`** — a full-size canvas inside a posit
 - **`dataset`**: JSON **string** or serializable **[`GraphJsonDocument`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/workers/GraphParseWorker.ts)** — parsed with **`parseGraphAsync('json', …)`**. Topology-only graphs can trigger **`autoForceLayout`** (default `true`).
 - **`graph`**: typed buffers (`positions`, `edges`, optional colors/sizes/labels) when you already have **`Float32Array`** / **`Uint32Array`** data. Ignored while **`dataset`** is set.
 - **`onDraw(gl, camera, dt)`**: per-frame overlay hook registered with `Renderer.setDrawCallback` — use it for axes grids or custom passes instead of reaching into `onReady`.
-- **`onReady(renderer)`**: imperative access to **`Renderer`** (picking, camera, `fitToData`, etc.).
+- **`onReady(renderer)`**: imperative access to **`Renderer`** (picking, camera, `fitToData`, etc.). Called once, after the renderer is created (and started, when `autoStart` is on).
 - **`ref`**: **[`NexgraphCanvasHandle`](https://github.com/nexgraph/nexgraph/blob/main/packages/react/src/NexgraphCanvas.tsx)** — `zoomToFit()`, `setZoomDistance()`, `getZoomDistance()`, `startLayout()`, `stopLayout()`, `resetPositions()`, `getGraphPositions()`.
 
-**Note:** **`contextOptions`** only apply when the WebGL context is created. To change them, remount the component (e.g. React **`key`**).
+**Note:** **`contextOptions`** only apply when the WebGL context is created. To change them, remount the component (e.g. React **`key`**). Every other `RendererOptions` prop, including **`labelFont`** and **`nodeDragMode`**, is applied again when it changes.
 
-Exported types include **`NexgraphCanvasProps`**, **`NexgraphCanvasGraphProps`**, **`NexgraphCanvasDataset`**, and color callback types — see **[`packages/react/src/index.ts`](https://github.com/nexgraph/nexgraph/blob/main/packages/react/src/index.ts)**.
+### Props that mirror `RendererOptions`
+
+Types and details are documented in the [core README](https://www.npmjs.com/package/@nexgraph/core#renderer-options); the defaults are the same, with one exception.
+
+| Prop                                               | Default                                  |
+| -------------------------------------------------- | ---------------------------------------- |
+| `pixelRatioCap`                                    | `2`                                      |
+| `contextOptions`                                   | core defaults (mount-time only)          |
+| `showOverlay`                                      | `false`                                  |
+| `lod`                                              | all off (`progressiveChunksPerFrame: 4`) |
+| `nodeSizeMultiplier`, `edgeOpacity`, `nodeOpacity` | `1`                                      |
+| `maxVisibleLabels`                                 | label cap (25 000)                       |
+| `edgeWidth`                                        | `2`                                      |
+| `backgroundColor`                                  | `'#0f1217'`                              |
+| `labelFont`                                        | `{ family: 'Ubuntu', weight: 500 }`      |
+| `labelOutlineColor` / `labelOutlineWidth`          | `[0, 0, 0, 0.85]` / `0.15`               |
+| `nodeDragMode`                                     | `'off'`                                  |
+| **`selectionHighlight`**                           | **`false`** (core: `true`)               |
+
+With `nodeDragMode="pin"` or `"snapBack"` the component already forwards drags to its `ForceLayout` (pinned nodes stay put while the layout runs), so no extra wiring is needed.
+
+### Props specific to `NexgraphCanvas`
+
+| Prop                                  | Type                                       | Default               | Purpose                                                                                                                                                 |
+| ------------------------------------- | ------------------------------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `className`, `style`                  | `string`, `CSSProperties`                  | —                     | Applied to the container `div`.                                                                                                                         |
+| `autoStart`                           | `boolean`                                  | `true`                | Start the render loop on mount.                                                                                                                         |
+| `dataset`                             | JSON string or document                    | —                     | See above; wins over `graph`.                                                                                                                           |
+| `graph`                               | `NexgraphCanvasGraphProps`                 | —                     | `positions`, `edges`, optional `colors`, `sizes`, `labels`, `edgeColors`, `edgeWeights`.                                                                |
+| `autoForceLayout`                     | `boolean`                                  | `true`                | Run `ForceLayout` for topology-only `dataset`s.                                                                                                         |
+| `graphForceLayout`                    | `boolean`                                  | `false`               | Run `ForceLayout` after a `graph` upload.                                                                                                               |
+| `forceLayoutPreset`                   | `ForceLayoutPresetId`                      | `'interoperability'`  | Preset for either layout path.                                                                                                                          |
+| `forceConfig`, `edgeLengthMultiplier` | `Partial<ForceConfig>`, `number`           | —                     | Physics overrides on top of the preset; scale for link distance.                                                                                        |
+| `onDatasetLoaded`, `onDatasetError`   | callbacks                                  | —                     | `dataset` parse result / failure.                                                                                                                       |
+| `onGraphLayoutTick`                   | `(positions) => void`                      | —                     | After each layout tick while a layout drives the graph.                                                                                                 |
+| `graphFilters`                        | `{ minDegree?, minWeight?, edgeWeights? }` | none (nothing hidden) | Hide weak nodes/edges; when the prop is set, `minDegree` and `minWeight` default to `1`.                                                                |
+| `fitGraph`                            | `boolean`                                  | `true`                | Call `fitToData` after each `dataset` / `graph` upload.                                                                                                 |
+| `nodeColors`, `edgeColors`            | `Uint8Array` (RGBA)                        | —                     | Packed colors; override dataset/graph colors when long enough.                                                                                          |
+| `nodeColor`, `linkColor`              | color callbacks (RGB 0–255)                | —                     | Per-node / per-edge color. Companions: `nodeColorData` / `edgeColorData` and `nodeColorRevision` / `edgeColorRevision` (default `0`) to force a re-run. |
+| `onNodeClick`                         | `(node \| null) => void`                   | —                     | Click on a node or empty canvas; also enables the pointer cursor.                                                                                       |
+| `nodeInteractionRevision`             | `number`                                   | `0`                   | Re-registers picking callbacks so `onNodeClick` sees fresh `nodeColorData`.                                                                             |
+| `zoomDistance`                        | `number`                                   | —                     | Orbit distance (clamped); omit to leave navigation alone.                                                                                               |
+| `autoRotate`, `autoRotateSpeed`       | `boolean`, `number` (rad/s)                | `false`, `0.08`       | Slow orbit around the target.                                                                                                                           |
+| `enableNavigationControls`            | `boolean`                                  | `true`                | `false` disables orbit, pan and zoom.                                                                                                                   |
+| `onDraw`, `onReady`                   | callbacks                                  | —                     | See above.                                                                                                                                              |
+
+### Label font
+
+```tsx
+<NexgraphCanvas
+  dataset={dataset}
+  labelFont={{ family: 'Inter', weight: 600, url: '/fonts/inter-600.woff2' }}
+/>
+```
+
+Omit `labelFont` for the bundled Ubuntu Medium. Changing it after mount calls `Renderer.setLabelFont`; passing a new object with the same `family`, `weight` and `url` does not reload anything, so inline literals are fine.
+
+### Exports
+
+`NexgraphCanvas`, the types `NexgraphCanvasProps`, `NexgraphCanvasHandle`, `NexgraphCanvasGraphProps`, `NexgraphCanvasDataset`, `NexgraphRgb`, `NexgraphNodeColorContext`, `NexgraphNodeClickContext`, `NexgraphNodeColorFn`, `NexgraphEdgeColorContext`, `NexgraphEdgeColorFn`, the helpers `clampOrbitDistance` and `DEFAULT_AUTO_ROTATE_SPEED`, and from core: the types `ParseResult`, `ForceLayoutPresetId`, `ForceConfig`, `GraphJsonDocument`, `GraphJsonNode`, `GraphJsonEdge`, `BackgroundColor`, `LabelFontOptions`, `NodeDragMode`, `RendererOptions`, plus the constants `DEFAULT_EDGE_WIDTH`, `MAX_EDGE_WIDTH`, `DEFAULT_LABEL_FONT_FAMILY`, `DEFAULT_LABEL_FONT_WEIGHT`, `DEFAULT_LABEL_OUTLINE_WIDTH` and `MAX_LABEL_OUTLINE_WIDTH`. Source: **[`packages/react/src/index.ts`](https://github.com/nexgraph/nexgraph/blob/main/packages/react/src/index.ts)**.
 
 ---
 
@@ -91,9 +150,13 @@ import { NexgraphCanvas } from '@nexgraph/react';
 export function RingGraph() {
   const graph = useMemo(() => {
     const n = 5;
-    const positions = new Float32Array(n * 3); // physics fills xyz…
+    // Seed on a circle: nodes must not start on the same point, the layout refines them.
+    const positions = new Float32Array(n * 3);
     const edges = new Uint32Array(n * 2);
     for (let i = 0; i < n; i++) {
+      const angle = (i / n) * Math.PI * 2;
+      positions[i * 3] = Math.cos(angle) * 50;
+      positions[i * 3 + 1] = Math.sin(angle) * 50;
       edges[i * 2] = i;
       edges[i * 2 + 1] = (i + 1) % n;
     }
@@ -127,4 +190,4 @@ For maximum control (single `useEffect`, no **`NexgraphCanvas`**), you can still
 
 ## License
 
-MIT © see [`LICENSE`](https://github.com/nexgraph/nexgraph/blob/main/LICENSE) in the repository.
+MIT © see [`LICENSE`](https://github.com/nexgraph/nexgraph/blob/main/LICENSE) in the repository. The default label font bundled in `@nexgraph/core`, Ubuntu Medium (© 2011 Canonical Ltd.), is under the [Ubuntu Font Licence 1.0](https://github.com/nexgraph/nexgraph/blob/main/packages/core/licenses/UBUNTU-FONT-LICENCE.txt).
