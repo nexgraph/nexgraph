@@ -583,6 +583,11 @@ export const NexgraphCanvas = forwardRef<
   ]);
 
   useEffect(() => {
+    if (!renderer) return;
+    renderer.setNodeDragMode(nodeDragMode);
+  }, [renderer, nodeDragMode]);
+
+  useEffect(() => {
     rendererRef.current = renderer;
   }, [renderer]);
 

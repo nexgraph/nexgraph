@@ -288,6 +288,11 @@ export class Renderer {
     this.onResize();
   }
 
+  /** Change how dragged nodes behave on release; takes effect immediately. */
+  setNodeDragMode(mode: NodeDragMode): void {
+    this.nodeDrag.mode = mode;
+  }
+
   /** Register a callback for node pin changes initiated by dragging. */
   setNodeDragPinCallback(
     callback:
