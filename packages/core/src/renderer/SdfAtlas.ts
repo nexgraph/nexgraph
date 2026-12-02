@@ -20,6 +20,12 @@ export interface GlyphMetrics {
   h: number;
   /** Horizontal advance (in font-size units, i.e. em). */
   advance: number;
+  /**
+   * Where the pen origin sits inside the cell, in pixels from the cell's left edge: the
+   * {@link SdfAtlasData.padding} plus any ink that reaches left of the origin (italics, swashes).
+   * Defaults to the padding when omitted.
+   */
+  originX?: number;
 }
 
 export interface SdfAtlasData {
@@ -39,9 +45,12 @@ export interface SdfAtlasData {
 export interface SdfAtlasOptions {
   /** CSS `font-family` list (already quoted where needed). */
   fontFamily?: string;
-  /** CSS font weight (`400`, `500`, `'bold'`, …). */
+  /** CSS font weight (`400`, `500`, `'bold'`, …). @defaultValue {@link DEFAULT_LABEL_FONT_WEIGHT} */
   fontWeight?: number | string;
 }
+
+/** Weight used for labels when none is requested (the bundled Ubuntu is Medium). */
+export const DEFAULT_LABEL_FONT_WEIGHT = 500;
 
 export const SDF_FONT_SIZE = 48;
 /** Distance (pixels) over which the SDF falls from 1 to 0; also the glyph border. */
@@ -62,7 +71,7 @@ export function createSdfAtlas(
   options: SdfAtlasOptions = {},
 ): SdfAtlasData {
   const fontFamily = options.fontFamily ?? SYSTEM_SANS_STACK;
-  const fontWeight = options.fontWeight ?? 600;
+  const fontWeight = options.fontWeight ?? DEFAULT_LABEL_FONT_WEIGHT;
   let font = `${fontWeight} ${SDF_FONT_SIZE}px ${fontFamily}`;
 
   const canvas = document.createElement('canvas');
@@ -70,7 +79,7 @@ export function createSdfAtlas(
   measureCtx.font = font;
   // Canvas silently ignores an unparsable font string and keeps "10px sans-serif".
   if (!measureCtx.font.includes(`${SDF_FONT_SIZE}px`)) {
-    font = `600 ${SDF_FONT_SIZE}px ${SYSTEM_SANS_STACK}`;
+    font = `${DEFAULT_LABEL_FONT_WEIGHT} ${SDF_FONT_SIZE}px ${SYSTEM_SANS_STACK}`;
     measureCtx.font = font;
   }
 
@@ -80,30 +89,18 @@ export function createSdfAtlas(
   const cellH = ascent + descent + SDF_PADDING * 2;
   const baselineY = SDF_PADDING + ascent;
 
-  // Shelf-pack variable-width cells.
-  const glyphs = new Map<number, GlyphMetrics>();
-  let penX = 0;
-  let penY = 0;
-  for (let i = 0; i < CHAR_COUNT; i++) {
-    const code = FIRST_CHAR + i;
-    const advancePx = measureCtx.measureText(String.fromCharCode(code)).width;
-    const cellW = Math.ceil(advancePx) + SDF_PADDING * 2;
-    if (penX > 0 && penX + cellW > ATLAS_ROW_WIDTH) {
-      penX = 0;
-      penY += cellH;
-    }
-    glyphs.set(code, {
-      char: code,
-      x: penX,
-      y: penY,
-      w: cellW,
-      h: cellH,
-      advance: advancePx / SDF_FONT_SIZE,
-    });
-    penX += cellW;
-  }
-  const atlasW = ATLAS_ROW_WIDTH;
-  const atlasH = penY + cellH;
+  const { glyphs, width: atlasW, height: atlasH } = planGlyphCells(
+    Array.from({ length: CHAR_COUNT }, (_, i) => FIRST_CHAR + i),
+    (code) => {
+      const m = measureCtx.measureText(String.fromCharCode(code));
+      return {
+        advance: m.width,
+        inkLeft: m.actualBoundingBoxLeft ?? 0,
+        inkRight: m.actualBoundingBoxRight ?? m.width,
+      };
+    },
+    { padding: SDF_PADDING, cellHeight: cellH, rowWidth: ATLAS_ROW_WIDTH, fontSize: SDF_FONT_SIZE },
+  );
 
   // Resizing resets the 2D context state, so configure it again.
   canvas.width = atlasW;
@@ -113,7 +110,7 @@ export function createSdfAtlas(
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = 'white';
   for (const g of glyphs.values()) {
-    ctx.fillText(String.fromCharCode(g.char), g.x + SDF_PADDING, g.y + baselineY);
+    ctx.fillText(String.fromCharCode(g.char), g.x + (g.originX ?? SDF_PADDING), g.y + baselineY);
   }
 
   const imageData = ctx.getImageData(0, 0, atlasW, atlasH);
@@ -147,6 +144,55 @@ export function createSdfAtlas(
     fontSize: SDF_FONT_SIZE,
     padding: SDF_PADDING,
   };
+}
+
+/** Horizontal extents of one glyph, in pixels at {@link SDF_FONT_SIZE}. */
+export interface GlyphExtent {
+  /** Pen advance. */
+  advance: number;
+  /** Ink reaching left of the pen origin (Canvas `actualBoundingBoxLeft`); ≤ 0 means none. */
+  inkLeft: number;
+  /** Distance from the pen origin to the right edge of the ink (Canvas `actualBoundingBoxRight`). */
+  inkRight: number;
+}
+
+/**
+ * Shelf-pack one cell per glyph. A cell is as wide as the glyph's advance *or its ink*, whichever
+ * is larger, plus `padding` on both sides, so italic or script fonts whose strokes overhang the
+ * advance are not clipped. Pure (no canvas or GL) so the layout can be tested directly.
+ */
+export function planGlyphCells(
+  codes: readonly number[],
+  measure: (code: number) => GlyphExtent,
+  opts: { padding: number; cellHeight: number; rowWidth: number; fontSize: number },
+): { glyphs: Map<number, GlyphMetrics>; width: number; height: number } {
+  const { padding, cellHeight, rowWidth, fontSize } = opts;
+  const glyphs = new Map<number, GlyphMetrics>();
+  let penX = 0;
+  let penY = 0;
+  for (const code of codes) {
+    const { advance, inkLeft, inkRight } = measure(code);
+    const overhangLeft = Math.max(0, Math.ceil(Number.isFinite(inkLeft) ? inkLeft : 0));
+    const extentRight = Math.ceil(
+      Math.max(advance, Number.isFinite(inkRight) ? inkRight : 0, 0),
+    );
+    const cellW = padding + overhangLeft + extentRight + padding;
+    if (penX > 0 && penX + cellW > rowWidth) {
+      penX = 0;
+      penY += cellHeight;
+    }
+    glyphs.set(code, {
+      char: code,
+      x: penX,
+      y: penY,
+      w: cellW,
+      h: cellHeight,
+      advance: advance / fontSize,
+      originX: padding + overhangLeft,
+    });
+    penX += cellW;
+  }
+  return { glyphs, width: rowWidth, height: penY + cellHeight };
 }
 
 /**

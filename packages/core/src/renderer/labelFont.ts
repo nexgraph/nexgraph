@@ -1,4 +1,6 @@
-import { SYSTEM_SANS_STACK } from './SdfAtlas';
+import { DEFAULT_LABEL_FONT_WEIGHT, SYSTEM_SANS_STACK } from './SdfAtlas';
+
+export { DEFAULT_LABEL_FONT_WEIGHT };
 
 /**
  * Font used to draw node labels.
@@ -30,7 +32,6 @@ export interface LabelFontOptions {
 }
 
 export const DEFAULT_LABEL_FONT_FAMILY = 'Ubuntu';
-export const DEFAULT_LABEL_FONT_WEIGHT = 500;
 
 /** What the atlas rasteriser consumes. */
 export interface ResolvedLabelFont {

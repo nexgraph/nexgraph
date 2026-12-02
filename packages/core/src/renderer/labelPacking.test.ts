@@ -41,6 +41,19 @@ describe('packLabelInstances', () => {
     expect(data[7]).toBeCloseTo(-0.35, 5);
   });
 
+  it('starts the quad at the cell origin, including ink that overhangs left', () => {
+    const italic: GlyphMetrics = { ...glyph('A', 4, 0.5), originX: 4 };
+    const { data } = packLabelInstances(
+      { ...atlas, glyphs: new Map([[65, italic]]) },
+      new Float32Array([0, 0, 0]),
+      new Float32Array([1]),
+      ['A'],
+      new Uint32Array([0]),
+    );
+    // origin 4px = 0.4em before the pen: -0.25 - 0.4.
+    expect(data[7]).toBeCloseTo(-0.65, 5);
+  });
+
   it('packs one 11-float instance per glyph', () => {
     const positions = new Float32Array([1, 2, 3]);
     const sizes = new Float32Array([2]);

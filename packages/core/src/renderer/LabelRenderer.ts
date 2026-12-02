@@ -243,7 +243,7 @@ export function packLabelInstances(
     target && target.length >= required ? target : new Float32Array(required);
   let offset = 0;
   const penY = 0.38;
-  const padEm = atlas.padding / atlas.fontSize;
+  const defaultOriginEm = atlas.padding / atlas.fontSize;
   const nodeR = (idx: number): number =>
     idx < sizes.length ? sizes[idx]! : FALLBACK_NODE_RADIUS;
 
@@ -272,8 +272,9 @@ export function packLabelInstances(
       data[o + 4] = g.y / atlas.height;
       data[o + 5] = g.w / atlas.width;
       data[o + 6] = g.h / atlas.height;
-      // The cell carries padding of empty SDF border on each side, so the quad starts that far before the pen.
-      data[o + 7] = cursorX - padEm;
+      // The cell starts `originX` px before the pen origin: the SDF border plus any ink that overhangs left.
+      data[o + 7] =
+        cursorX - (g.originX !== undefined ? g.originX / atlas.fontSize : defaultOriginEm);
       data[o + 8] = penY;
       data[o + 9] = g.w / atlas.fontSize;
       data[o + 10] = nr;
