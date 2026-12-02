@@ -1,12 +1,10 @@
 # @nexgraph/core
 
-[![demo](https://img.shields.io/badge/demo-live-59d8e8?style=flat-square&labelColor=0f1217)](https://nexgraph-demos.vercel.app)
-[![npm](https://img.shields.io/npm/v/@nexgraph/core?style=flat-square&color=59d8e8&labelColor=0f1217)](https://www.npmjs.com/package/@nexgraph/core)
-[![license](https://img.shields.io/badge/license-MIT-6ee7b7?style=flat-square&labelColor=0f1217)](https://github.com/nexgraph/nexgraph/blob/main/LICENSE)
+[![demo](https://img.shields.io/badge/demo-live-59d8e8?style=flat-square&labelColor=30363d)](https://nexgraph-demos.vercel.app)
+[![npm](https://img.shields.io/npm/v/@nexgraph/core?style=flat-square&color=59d8e8&labelColor=30363d)](https://www.npmjs.com/package/@nexgraph/core)
+[![license](https://img.shields.io/badge/license-MIT-6ee7b7?style=flat-square&labelColor=30363d)](https://github.com/nexgraph/nexgraph/blob/main/LICENSE)
 
 GPU-first WebGL2 graph visualization for the browser — batched node discs, chunked edges, frustum-aware draws and LOD for large graphs. Built on typed arrays and first-party shaders, not a bundled scene engine.
-
-**Live demos:** [all examples](https://nexgraph-demos.vercel.app) · [vanilla playground](https://nexgraph-demos.vercel.app/core/)
 
 React bindings ship separately as [`@nexgraph/react`](https://www.npmjs.com/package/@nexgraph/react). Source: [github.com/nexgraph/nexgraph](https://github.com/nexgraph/nexgraph).
 
@@ -149,7 +147,6 @@ A later `setLabelFont` call supersedes one still loading, including the construc
 ## Docs
 
 - [Integration guide](https://github.com/nexgraph/nexgraph/blob/main/docs/USAGE.md) — package roles, embedding sketches and the demo apps.
-- [Live demos](https://nexgraph-demos.vercel.app) — playgrounds and focused examples (clone the repo and run `npm run dev` / `npm run dev:react-demo` to work locally).
 
 ## License
 

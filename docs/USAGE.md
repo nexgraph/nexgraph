@@ -2,32 +2,7 @@
 
 **Package integration guide.** For the public API see the [core](../packages/core/README.md) and [react](../packages/react/README.md) READMEs. Project overview: [../README.md](../README.md).
 
-**Live demos:** [all examples](https://nexgraph-demos.vercel.app) · [vanilla playground](https://nexgraph-demos.vercel.app/core/) · [React playground](https://nexgraph-demos.vercel.app/react/)
-
-This repo is an npm workspace monorepo. **`@nexgraph/core`** is the engine; **`@nexgraph/demo`** is the vanilla reference app; **`apps/react-demo`** is a **React + Vite** sample; **`@nexgraph/react`** ships **`NexgraphCanvas`**.
-
-## Runnable examples
-
-Each demo app also hosts ten focused example pages, mirrored across core and React:
-
-| Example                    | Core (port 5140)               | React (port 5141)              |
-| -------------------------- | ------------------------------ | ------------------------------ |
-| Typed buffers + orbit      | `examples/basic.html`          | `examples/basic.html`          |
-| Force layout (worker)      | `examples/force-layout.html`   | `examples/force-layout.html`   |
-| Label budget (interactive) | `examples/labels-picking.html` | `examples/labels-picking.html` |
-| DNA helix (figure)         | `examples/dna-helix.html`      | `examples/dna-helix.html`      |
-| Spiral galaxy (figure)     | `examples/galaxy.html`         | `examples/galaxy.html`         |
-| Lorenz attractor           | `examples/lorenz.html`         | `examples/lorenz.html`         |
-| Torus knot                 | `examples/torus-knot.html`     | `examples/torus-knot.html`     |
-| Hub network (degree)       | `examples/hubs.html`           | `examples/hubs.html`           |
-| GPU galaxy (500k)          | `examples/gpu-stress.html`     | `examples/gpu-stress.html`     |
-| Chaos bloom (500k)         | `examples/chaos-bloom.html`    | `examples/chaos-bloom.html`    |
-
-The **full playgrounds** (control panel, file load, presets, filters, LOD) are at `/` of each app: locally `http://localhost:5140/` and `http://localhost:5141/`, hosted at [nexgraph-demos.vercel.app/core/](https://nexgraph-demos.vercel.app/core/) and [/react/](https://nexgraph-demos.vercel.app/react/).
-
-Start with `npm run dev` or `npm run dev:react-demo` and open the page under `/examples/`. The source for each example lives in `src/examples/` inside the corresponding app.
-
----
+This repo is an npm workspace monorepo. **`@nexgraph/core`** is the engine; **`@nexgraph/react`** ships **`NexgraphCanvas`**.
 
 ## `@nexgraph/core`
 
@@ -40,7 +15,7 @@ Start with `npm run dev` or `npm run dev:react-demo` and open the page under `/e
 - **`fitToData()`** — Sets orbit **target** to the node centroid and **distance** from the bounding radius (no-op if there are zero nodes).
 - **Label font** — SDF atlas; default is the bundled **Ubuntu Medium**, loaded lazily as a WOFF2 `FontFace` (no CSP `font-src` required). Options, supersede rules and fallbacks: [core README](../packages/core/README.md#label-font).
 - **Options and setters** — Full `RendererOptions` table and every setter: [core README](../packages/core/README.md#renderer-options).
-- **`setDrawCallback`** / **`setBeforeFrameCallback`** — Optional hooks for extra draws after the built-in passes and for work between **`Camera.update`** and scene draws (the demo uses **`setBeforeFrameCallback`** for layout smoothing); see **`apps/demo/src/main.ts`**.
+- **`setDrawCallback`** / **`setBeforeFrameCallback`** — Optional hooks for extra draws after the built-in passes and for work between **`Camera.update`** and scene draws (for example, layout smoothing).
 
 ### Graph data
 
@@ -64,53 +39,13 @@ Start with `npm run dev` or `npm run dev:react-demo` and open the page under `/e
 
 ### Filters & utilities
 
-- **`applyDegreeWeightFilters`** — Demo-style degree / incident-weight thresholds on visibility.
+- **`applyDegreeWeightFilters`** — Degree / incident-weight thresholds on visibility.
 
 ### Advanced exports
 
 Lower-level pieces (**`NodeRenderer`**, **`EdgeRenderer`**, **`LabelRenderer`**, GL helpers, **`ChunkIndex`**) are exported for custom renderers; treat them as **less stable** than the primary API surface documented in `packages/core/src/index.ts`.
 
 **Dependency shape:** No React. Consumers only need a DOM mount element (or `OffscreenCanvas` patterns if you adapt the renderer glue).
-
----
-
-## `@nexgraph/demo`
-
-**Role:** **Vite + TypeScript** sandbox that demonstrates **how to wire core** for interactive exploration — not a separate library.
-
-### What it contains
-
-- **`apps/demo/src/main.ts`** — Single entry: constructs **`Renderer`**, **`ForceLayout`**, hooks **`onTick` / `onStabilized`**, loads presets / files / URLs, exports JSON, manages physics fingerprints, dataset position snapshots, **`Reset`**, debounced physics restarts seeded from load positions, graph filters, LOD toggles, optional axes grid (`graphCentroidXYZ` + **`AxesGrid.draw(..., gridOrigin)`**) etc.
-- **`apps/demo/src/examples/*.ts`** — Ten focused example pages (one module each), with their HTML entries under `apps/demo/examples/`.
-- **`packages/demo-kit/src/`** (shared with the React demo, repo-private) — **`AxesGrid.ts`** (reference-only grid/axes helper, **not** exported from **`@nexgraph/core`**: pass **`gridOrigin`** as the graph centroid if you want the floor aligned with the data while the orbit camera moves independently), **`SettingsPanel.ts`** (HTML/CSS settings UI, not React), **`generateGraph.ts`** / **`generateGraph.worker.ts`** (synthetic graphs via worker), **`exportGraphJson.ts`** (download graph + positions for round-trips), **`presets.ts`**, **`figures.ts`**, **`labelFonts.ts`** and **`defaults.ts`**.
-
-### How to run
-
-From repo root:
-
-```bash
-npm run dev
-# or
-npm run dev --workspace=@nexgraph/demo
-```
-
-Use the demo as the **canonical reference** when integrating **`@nexgraph/core`** into your own stack.
-
----
-
-## `@nexgraph/react-demo`
-
-**Role:** Small **Vite + React** app that wires **`@nexgraph/react`** (**`NexgraphCanvas`**) without touching the vanilla demo.
-
-### Run
-
-```bash
-npm run dev:react-demo
-# or
-npm run dev --workspace=@nexgraph/react-demo
-```
-
-Dev server defaults to port **5141** (`vite.config.ts`). The playground uses the **same `@nexgraph/demo-kit` workspace** as vanilla — one shared `SettingsPanel`, `DEMO_DEFAULTS`, presets, seeded generator, figures and axes helper, so every section, label, order and default matches exactly — Start here, Shapes, Data, Layout, Graph filters, Edges, LOD, Renderer, Display, Status — and the same five synthetic presets (500 / 100K / 1M / 5M / 15M) plus seven prepared figures (Cube, Ring, DNA, Galaxy, Lorenz, Torus knot, Hub network). Everything below the panel starts from the same **seeded** dataset: preset seeds are shared (`1337 / 2024 / 4242 / 9001 / 31337`) and both workers use the same mulberry32 generator, so node positions, colours and topology are byte-identical in core and React. The React playground also mirrors vanilla's bbox/density-based **auto node scale** (core's `suggestedNodeSizeMultiplierFromLayout`) multiplied by the `Node size × fit` bias, so dense presets render at the same billboard size. Clicking the already-selected preset re-runs generation, so the status never sticks on "generating". The Display section includes the same XYZ axes-grid toggle as vanilla (grid anchored at the graph centroid) and a label font picker (bundled Ubuntu, system UI, a few system stacks, or a custom family / font file URL) that drives `labelFont`. Data has the same file/URL import and JSON export as vanilla, via `parseGraphAsync`; shared controls use the same defaults (node size 1×, edge opacity 0.25, 500 labels, edge budget/sample/distance off, progressive on, axes on). The degree filter and LOD controls apply live (`src/App.tsx`). `mountFpsMeter()` from `@nexgraph/demo-kit` adds the same compact FPS badge with the WebGL-reported GPU name to both playgrounds and all example pages (top-left on every page). All focused examples read camera elevation, zoom, edge opacity, rotation speed and node sizing from `EXAMPLE_CONFIG` in `@nexgraph/demo-kit` — no more hand-copied numbers. `Renderer` now only forces `position: relative` on a genuinely static parent, so a CSS `position: fixed` `#stage` keeps its full-viewport canvas in both flavors.
 
 ---
 
@@ -130,7 +65,6 @@ Build output: **`npm run build --workspace=@nexgraph/react`** → **`dist/`** (E
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **`useCamera`** / **`usePicking`** | Narrow hooks around **`renderer.camera`** / **`renderer.picking`**                                                                                                                                          |
 | **`useForceLayout`**               | Wrap **`ForceLayout`**: start/stop from effects; expose running state + callbacks.                                                                                                                          |
-| **`apps/react-demo`**              | Vite + React playground importing the shared **`@nexgraph/demo-kit`** workspace, with all callbacks forwarded to `NexgraphCanvas`; same panel, defaults, worker-generated presets, labels, order and values |
 | **More tests**                     | Mount/prop-sync tests exist (`vitest` + `jsdom`, `NexgraphCanvas.test.tsx`); extend to data loading and the ref handle                                                                                      |
 
 Heavy logic stays in **`@nexgraph/core`**.
@@ -183,7 +117,7 @@ async function loadJson(text: string) {
 renderer.start();
 ```
 
-Your app adds **data fetching**, **auth**, **routing**, and **UI** around this spine — mirroring **`apps/demo/src/main.ts`** for force-layout policy and LOD if you need parity.
+Your app adds **data fetching**, **auth**, **routing**, and **UI** around this spine.
 
 ### 2. React (`@nexgraph/react`)
 
@@ -232,12 +166,12 @@ export function GraphView() {
 }
 ```
 
-When **`@nexgraph/react`** grows (narrow hooks, demos, tests), prefer **`NexgraphCanvas`** over duplicating mount boilerplate where props suffice.
+When **`@nexgraph/react`** grows (narrow hooks, tests), prefer **`NexgraphCanvas`** over duplicating mount boilerplate where props suffice.
 
 ### 3. Practical notes
 
 - **Threading:** Parsing and force simulation use **workers**; avoid blocking the main thread with huge synchronous transforms before handing data to **`GraphStore`**.
-- **Memory:** Edge/node counts in the millions require LOD (**edge budget**, progressive chunks) — see demo **`LOD`** panel wiring.
+- **Memory:** Edge/node counts in the millions require LOD (**edge budget**, progressive chunks).
 - **Layout stopping:** Simulation stops when **`alpha`** cools below **`alphaMin`**, kinetic energy is below the quiet threshold, or **`maxIterations`** is reached (defaults live on **`FORCE_LAYOUT_DEFAULTS`** / **`ForceWorker`**).
 
 ---
@@ -250,5 +184,4 @@ When **`@nexgraph/react`** grows (narrow hooks, demos, tests), prefer **`Nexgrap
 | [core](../packages/core/README.md)   | `@nexgraph/core` npm page              |
 | [react](../packages/react/README.md) | `@nexgraph/react` npm page             |
 | `packages/core/src/index.ts`         | Public exports                         |
-| **`apps/react-demo/`**               | Vite + React sample (`NexgraphCanvas`) |
 | `packages/react/src/`                | **`NexgraphCanvas`**                   |

@@ -1,12 +1,10 @@
 # @nexgraph/react
 
-[![demo](https://img.shields.io/badge/demo-live-59d8e8?style=flat-square&labelColor=0f1217)](https://nexgraph-demos.vercel.app/react/)
-[![npm](https://img.shields.io/npm/v/@nexgraph/react?style=flat-square&color=59d8e8&labelColor=0f1217)](https://www.npmjs.com/package/@nexgraph/react)
-[![license](https://img.shields.io/badge/license-MIT-6ee7b7?style=flat-square&labelColor=0f1217)](https://github.com/nexgraph/nexgraph/blob/main/LICENSE)
+[![demo](https://img.shields.io/badge/demo-live-59d8e8?style=flat-square&labelColor=30363d)](https://nexgraph-demos.vercel.app)
+[![npm](https://img.shields.io/npm/v/@nexgraph/react?style=flat-square&color=59d8e8&labelColor=30363d)](https://www.npmjs.com/package/@nexgraph/react)
+[![license](https://img.shields.io/badge/license-MIT-6ee7b7?style=flat-square&labelColor=30363d)](https://github.com/nexgraph/nexgraph/blob/main/LICENSE)
 
 Thin React bindings over [`@nexgraph/core`](https://www.npmjs.com/package/@nexgraph/core): mounts a WebGL2 `Renderer`, keeps options in sync after mount, and offers declarative `dataset` / `graph` props plus optional automatic `ForceLayout`.
-
-**Live demos:** [React playground](https://nexgraph-demos.vercel.app/react/) · [all examples](https://nexgraph-demos.vercel.app)
 
 Source: [github.com/nexgraph/nexgraph](https://github.com/nexgraph/nexgraph).
 
@@ -125,8 +123,8 @@ For a `Renderer` mounted by hand inside `useEffect`, see the [core README](https
 
 ## Docs
 
-- [Integration guide](https://github.com/nexgraph/nexgraph/blob/main/docs/USAGE.md) — package roles and how the playgrounds are wired.
-- [React + Vite sample](https://github.com/nexgraph/nexgraph/tree/main/apps/react-demo) in the repo (`npm run dev:react-demo`), also hosted at the [React playground](https://nexgraph-demos.vercel.app/react/).
+- [Integration guide](https://github.com/nexgraph/nexgraph/blob/main/docs/USAGE.md) — package roles and embedding sketches.
+- [React + Vite sample](https://github.com/nexgraph/nexgraph/tree/main/apps/react-demo) in the repo (`npm run dev:react-demo`).
 
 ## License
 
