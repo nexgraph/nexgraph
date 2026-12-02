@@ -218,7 +218,13 @@ export type NexgraphCanvasGraphProps = {
   edgeWeights?: Float32Array;
 };
 
-export type NexgraphCanvasProps = Omit<RendererOptions, 'parent'> & {
+export type NexgraphCanvasProps = Omit<RendererOptions, 'parent' | 'selectionHighlight'> & {
+  /**
+   * Draw the selection rim on the clicked node (clicks still reach **`onNodeClick`** either way).
+   * Unlike {@link RendererOptions.selectionHighlight}, this defaults to **`false`** here.
+   * @defaultValue false
+   */
+  selectionHighlight?: boolean;
   className?: string;
   style?: CSSProperties;
   /**
@@ -273,7 +279,8 @@ export type NexgraphCanvasProps = Omit<RendererOptions, 'parent'> & {
   /**
    * Degree/weight visibility filters applied with core's {@link applyDegreeWeightFilters}
    * after each graph/dataset upload — same semantics as the vanilla playground.
-   * Defaults to `Degree ≥ 1`, `Weight ≥ 1`.
+   * Omit the prop to leave visibility untouched; when it is set, `minDegree` and `minWeight`
+   * each default to `1` (`Degree ≥ 1`, `Weight ≥ 1`).
    */
   graphFilters?: {
     minDegree?: number;
@@ -374,8 +381,10 @@ export type NexgraphCanvasProps = Omit<RendererOptions, 'parent'> & {
  * Mounts a {@link Renderer} into a container `div` (full-size canvas).
  * Dispose runs on unmount.
  *
- * Props mirror {@link RendererOptions} (except **`parent`**, which is internal). All options except
- * **`contextOptions`** stay in sync after mount — **`contextOptions`** only apply when the WebGL context is
+ * Props mirror {@link RendererOptions} (except **`parent`**, which is internal; **`selectionHighlight`**
+ * defaults to **`false`** here). All options except **`contextOptions`** stay in sync after mount —
+ * **`labelFont`** changes go through {@link Renderer.setLabelFont}, **`nodeDragMode`** through
+ * {@link Renderer.setNodeDragMode}. **`contextOptions`** only apply when the WebGL context is
  * created; to change them, remount (e.g. put a React **`key`** on **`NexgraphCanvas`**).
  *
  * Pass **`dataset`** as JSON **text** (e.g. `.json` file contents) or a **serializable graph object**

@@ -94,11 +94,19 @@ export interface RendererOptions {
   parent: HTMLElement;
   /** Cap on `devicePixelRatio` to limit GPU load. @defaultValue 2 */
   pixelRatioCap?: number;
-  /** Forwarded to `canvas.getContext('webgl2', ...)`. */
+  /**
+   * Forwarded to `canvas.getContext('webgl2', ...)`; only read when the context is created.
+   * Defaults: `alpha: false`, `antialias: false` (MSAA plus `discard` on node discs shimmers),
+   * `preserveDrawingBuffer: false`, `powerPreference: 'high-performance'`.
+   */
   contextOptions?: ContextOptions;
-  /** Show the debug overlay (FPS, draw calls, etc.). @defaultValue false unless set true */
+  /** Show the debug overlay (FPS, draw calls, etc.). @defaultValue false */
   showOverlay?: boolean;
-  /** LOD / scalability settings. */
+  /**
+   * LOD / scalability settings, merged over the defaults: `edgeBudget: 0`, `edgeMaxDistance: 0`,
+   * `edgeSampleBudget: 0` (all 0 = off), `edgeSampleSeed: 42`, `progressiveChunksPerFrame: 4`.
+   * Change later with `renderer.lod.applySettings(patch)`.
+   */
   lod?: Partial<LODSettings>;
   /**
    * Scales node billboard / hit radius vs {@link GraphStore.sizes}.
@@ -107,7 +115,7 @@ export interface RendererOptions {
   nodeSizeMultiplier?: number;
   /**
    * Maximum nodes that receive text labels per frame (scan order; skips invisible nodes).
-   * When omitted, uses the largest budget the label path allows ({@link LABEL_MAX_NODES_PER_BUILD}).
+   * When omitted, uses the largest budget the label path allows ({@link LABEL_MAX_NODES_PER_BUILD}, 25 000).
    * {@link MAX_VISIBLE_LABELS_UNLIMITED} and positive infinity match that same budget.
    * Invalid / non-positive finite values → **0** (no labels).
    */
@@ -142,6 +150,7 @@ export interface RendererOptions {
    * Font for node labels. Defaults to the bundled Ubuntu Medium; labels use a system
    * sans-serif until the font has loaded, then the glyph atlas is rebuilt.
    * Change it later with {@link Renderer.setLabelFont}.
+   * @defaultValue `{ family: 'Ubuntu', weight: 500 }`
    */
   labelFont?: LabelFontOptions;
   /**
@@ -396,7 +405,9 @@ export class Renderer {
    * or `url`) is loaded first and the glyph atlas rebuilt once, so labels keep the old
    * look until the new font is ready. Resolves after the swap; never rejects: if the font
    * cannot be loaded, labels use the sans-serif fallback and a warning is logged.
-   * A later call supersedes an earlier one that is still loading.
+   * A later call supersedes an earlier one that is still loading, including the font passed to
+   * the constructor. Loading another `url` for a `family` and `weight` that already have one
+   * replaces the earlier file for that family.
    */
   async setLabelFont(font?: LabelFontOptions): Promise<void> {
     await this.labelFontSwitcher.set(font);
