@@ -18,6 +18,8 @@ export const DEMO_DEFAULTS = {
   progressive: true,
   labels: true,
   maxVisibleLabels: 500,
+  /** LABEL_FONT_PRESETS id used at start-up. */
+  labelFontPresetId: 'ubuntu',
   axes: true,
   backgroundColor: '#0f1217',
   forcePreset: 'interoperability' as ForceLayoutPresetId,

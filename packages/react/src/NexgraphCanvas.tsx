@@ -14,6 +14,7 @@ import {
   clampNodeOpacity,
   clampVisibleLabelCount,
   MAX_VISIBLE_LABELS_UNLIMITED,
+  DEFAULT_LABEL_OUTLINE_WIDTH,
   ForceLayout,
   applyDegreeWeightFilters,
   carryLayoutPositions,
@@ -412,6 +413,9 @@ export const NexgraphCanvas = forwardRef<
     lod,
     nodeSizeMultiplier,
     maxVisibleLabels,
+    labelFont,
+    labelOutlineColor,
+    labelOutlineWidth,
     edgeOpacity,
     nodeOpacity,
     backgroundColor,
@@ -518,6 +522,9 @@ export const NexgraphCanvas = forwardRef<
       lod,
       nodeSizeMultiplier,
       maxVisibleLabels,
+      labelFont,
+      labelOutlineColor,
+      labelOutlineWidth,
       edgeOpacity,
       nodeOpacity,
       backgroundColor,
@@ -565,6 +572,8 @@ export const NexgraphCanvas = forwardRef<
     renderer.maxVisibleLabels = clampVisibleLabelCount(
       maxVisibleLabels ?? MAX_VISIBLE_LABELS_UNLIMITED,
     );
+    renderer.labelOutlineColor = labelOutlineColor ?? [0, 0, 0, 0.85];
+    renderer.labelOutlineWidth = labelOutlineWidth ?? DEFAULT_LABEL_OUTLINE_WIDTH;
     renderer.setPixelRatioCap(pixelRatioCap ?? 2);
     renderer.setShowOverlay(showOverlay === true);
     renderer.lod.applySettings(lod);
@@ -577,6 +586,8 @@ export const NexgraphCanvas = forwardRef<
     backgroundColor,
     nodeSizeMultiplier,
     maxVisibleLabels,
+    labelOutlineColor,
+    labelOutlineWidth,
     pixelRatioCap,
     showOverlay,
     lod,
@@ -588,6 +599,26 @@ export const NexgraphCanvas = forwardRef<
     if (!renderer) return;
     renderer.setNodeDragMode(nodeDragMode);
   }, [renderer, nodeDragMode]);
+
+  // The initial font is passed to the Renderer constructor; only later changes reload it.
+  const appliedLabelFontRef = useRef<string | null>(null);
+  const labelFontKey = JSON.stringify([
+    labelFont?.family ?? null,
+    labelFont?.weight ?? null,
+    labelFont?.url ?? null,
+  ]);
+  useEffect(() => {
+    if (!renderer) return;
+    if (appliedLabelFontRef.current === null) {
+      appliedLabelFontRef.current = labelFontKey;
+      return;
+    }
+    if (appliedLabelFontRef.current === labelFontKey) return;
+    appliedLabelFontRef.current = labelFontKey;
+    void renderer.setLabelFont(labelFont);
+    // labelFont is represented by labelFontKey.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [renderer, labelFontKey]);
 
   useEffect(() => {
     rendererRef.current = renderer;

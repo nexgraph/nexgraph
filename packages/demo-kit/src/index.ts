@@ -5,6 +5,7 @@ export * from './fpsMeter';
 export * from './nodeScale';
 export * from './defaults';
 export * from './presets';
+export * from './labelFonts';
 export * from './SettingsPanel';
 export * from './shapes';
 export * from './figures';

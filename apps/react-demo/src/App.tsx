@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { parseGraphAsync, type Renderer } from '@nexgraph/core';
+import { parseGraphAsync, type LabelFontOptions, type Renderer } from '@nexgraph/core';
 import {
   NexgraphCanvas,
   type ForceConfig,
@@ -11,6 +11,7 @@ import {
   AxesGrid,
   DEFAULT_PRESET,
   DEMO_DEFAULTS,
+  LABEL_FONT_PRESETS,
   PRESETS,
   SettingsPanel,
   buildPositionedGraphJson,
@@ -99,7 +100,7 @@ function forwarders(ref: { current: SettingsPanelCallbacks | null }): SettingsPa
     'onGraphFilterChange', 'onEdgeBudgetChange', 'onEdgeSampleChange', 'onEdgeMaxDistChange',
     'onProgressiveToggle', 'onEdgesVisibleToggle', 'onForceLayout', 'onStopLayout',
     'onResetDatasetPositions', 'onLayoutCenterStrengthChange', 'onLabelsToggle',
-    'onAxesToggle', 'onMaxVisibleLabelsChange', 'onNodeSizeBiasChange',
+    'onAxesToggle', 'onMaxVisibleLabelsChange', 'onLabelFontChange', 'onNodeSizeBiasChange',
     'onNodeSizeModeChange', 'onEdgeLengthMultiplierChange', 'onEdgeOpacityChange',
     'onForceLayoutPresetChange', 'onForceLayoutAdvancedChange',
   ];
@@ -139,6 +140,9 @@ export function App(): ReactElement {
   const [progressive, setProgressive] = useState(DEMO_DEFAULTS.progressive);
   const [labels, setLabels] = useState(DEMO_DEFAULTS.labels);
   const [labelBudget, setLabelBudget] = useState(DEMO_DEFAULTS.maxVisibleLabels);
+  const [labelFont, setLabelFont] = useState<LabelFontOptions | undefined>(
+    () => LABEL_FONT_PRESETS.find((p) => p.id === DEMO_DEFAULTS.labelFontPresetId)?.font,
+  );
   const [forcePreset, setForcePreset] = useState<ForceLayoutPresetId>(DEMO_DEFAULTS.forcePreset);
   const [forceConfig, setForceConfig] = useState<Partial<ForceConfig>>({ ...DEMO_DEFAULTS.physics });
   const [edgeLengthMultiplier, setEdgeLengthMultiplier] = useState(DEMO_DEFAULTS.edgeLengthMultiplier);
@@ -247,6 +251,7 @@ export function App(): ReactElement {
     onLabelsToggle: setLabels,
     onAxesToggle: setAxes,
     onMaxVisibleLabelsChange: setLabelBudget,
+    onLabelFontChange: setLabelFont,
     onNodeSizeBiasChange: setNodeSizeBias,
     onNodeSizeModeChange: setNodeSizeMode,
     onEdgeLengthMultiplierChange: setEdgeLengthMultiplier,
@@ -310,6 +315,7 @@ export function App(): ReactElement {
         nodeSizeMultiplier={nodeMultiplier}
         edgeOpacity={edgesVisible ? edgeOpacity : 0}
         maxVisibleLabels={labels ? labelBudget : 0}
+        labelFont={labelFont}
         backgroundColor={DEMO_DEFAULTS.backgroundColor}
         nodeDragMode="pin"
         lod={lod}

@@ -4,11 +4,17 @@ import type {
   ForceLayoutPresetId,
   ForceScaleMode,
   IntegrationMode,
+  LabelFontOptions,
   LinkAttractionMode,
   Renderer,
 } from '@nexgraph/core';
 import { DEMO_DEFAULTS } from './defaults';
 import { SHAPES, type ShapeId } from './shapes';
+import {
+  CUSTOM_LABEL_FONT_WEIGHTS,
+  LABEL_FONT_PRESETS,
+  parseCustomLabelFont,
+} from './labelFonts';
 
 // ── Styles ──────────────────────────────────────────────────────────
 
@@ -234,6 +240,8 @@ export interface SettingsPanelCallbacks {
   onAxesToggle: (visible: boolean) => void;
   /** Cap on nodes that receive labels (scan order). */
   onMaxVisibleLabelsChange: (count: number) => void;
+  /** Label font picked from the presets or typed in as a custom family / font file URL. */
+  onLabelFontChange: (font: LabelFontOptions) => void;
   /** Relative multiplier applied after auto node sizing from the layout bbox + node count. */
   onNodeSizeBiasChange: (bias: number) => void;
   /** Radii from file/parser vs degree vs sum of visible edge weights. */
@@ -955,9 +963,75 @@ export class SettingsPanel {
       50,
       (v) => this.callbacks.onMaxVisibleLabelsChange(v),
     );
+    this.buildLabelFontControls(sec);
     this.toggleRow(sec, 'Axes grid', DEMO_DEFAULTS.axes, (on) =>
       this.callbacks.onAxesToggle(on),
     );
+  }
+
+  private buildLabelFontControls(sec: HTMLElement): void {
+    const row = el('div', 'kx-row');
+    const lbl = el('span', 'kx-label');
+    lbl.textContent = 'Label font';
+    lbl.title = 'Presets, or your own: a font family name or a URL to a .woff2 / .ttf / .otf file.';
+    row.appendChild(lbl);
+    sec.appendChild(row);
+
+    const select = el('select', 'kx-select') as HTMLSelectElement;
+    for (const preset of LABEL_FONT_PRESETS) {
+      const o = document.createElement('option');
+      o.value = preset.id;
+      o.textContent = preset.label;
+      select.appendChild(o);
+    }
+    const customOption = document.createElement('option');
+    customOption.value = 'custom';
+    customOption.textContent = 'Custom…';
+    select.appendChild(customOption);
+    select.value = DEMO_DEFAULTS.labelFontPresetId;
+    sec.appendChild(select);
+
+    const custom = el('div', 'kx-row');
+    custom.style.display = 'none';
+    custom.style.marginTop = '7px';
+    const input = el('input', 'kx-url-input') as HTMLInputElement;
+    input.type = 'text';
+    input.placeholder = 'Family name or font file URL';
+    input.spellcheck = false;
+    const weight = el('select', 'kx-select') as HTMLSelectElement;
+    weight.style.width = '64px';
+    weight.title = 'Font weight';
+    for (const w of CUSTOM_LABEL_FONT_WEIGHTS) {
+      const o = document.createElement('option');
+      o.value = String(w);
+      o.textContent = String(w);
+      weight.appendChild(o);
+    }
+    weight.value = '500';
+    const apply = el('button', 'kx-btn') as HTMLButtonElement;
+    apply.textContent = 'Apply';
+    custom.append(input, weight, apply);
+    sec.appendChild(custom);
+
+    const applyCustom = (): void => {
+      const font = parseCustomLabelFont(input.value, Number(weight.value));
+      if (font) this.callbacks.onLabelFontChange(font);
+    };
+    apply.addEventListener('click', applyCustom);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') applyCustom();
+    });
+    weight.addEventListener('change', applyCustom);
+    select.addEventListener('change', () => {
+      const isCustom = select.value === 'custom';
+      custom.style.display = isCustom ? 'flex' : 'none';
+      if (isCustom) {
+        applyCustom();
+        return;
+      }
+      const preset = LABEL_FONT_PRESETS.find((p) => p.id === select.value);
+      if (preset) this.callbacks.onLabelFontChange(preset.font);
+    });
   }
 
   private buildStatusSection(): void {

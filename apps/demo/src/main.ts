@@ -725,6 +725,9 @@ panel = new SettingsPanel(
     onMaxVisibleLabelsChange: (n) => {
       renderer.maxVisibleLabels = n;
     },
+    onLabelFontChange: (font) => {
+      void renderer.setLabelFont(font);
+    },
     onEdgesVisibleToggle: (visible) => {
       if (!visible) {
         const mask = new Uint8Array(renderer.graph.edgeCount);
