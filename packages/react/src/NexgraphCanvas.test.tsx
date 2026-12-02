@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { StrictMode, act, createElement, useState, type ReactElement } from 'react';
+import {
+  StrictMode,
+  act,
+  createElement,
+  useState,
+  type ReactElement,
+} from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NexgraphCanvas, type NexgraphCanvasProps } from './NexgraphCanvas';
@@ -33,7 +39,7 @@ vi.mock('@nexgraph/core', async (importOriginal) => {
     maxVisibleLabels = 0;
     labelOutlineColor: unknown;
     labelOutlineWidth = 0;
-    selectionHighlight = false;
+    selectionHighlight = true;
     disposed = false;
     readonly setLabelFont = vi.fn(async () => {});
     readonly setNodeDragMode = vi.fn();
@@ -76,10 +82,12 @@ type FakeRendererInstance = {
   edgeWidth: number;
   labelOutlineWidth: number;
   labelOutlineColor: unknown;
+  selectionHighlight: boolean;
   disposed: boolean;
 };
 
-const renderers = (): FakeRendererInstance[] => fakes.renderers as FakeRendererInstance[];
+const renderers = (): FakeRendererInstance[] =>
+  fakes.renderers as FakeRendererInstance[];
 const lastRenderer = (): FakeRendererInstance => renderers().at(-1)!;
 
 let container: HTMLDivElement;
@@ -95,7 +103,9 @@ const canvas = (props: NexgraphCanvasProps = {}): ReactElement =>
   createElement(NexgraphCanvas, props);
 
 beforeEach(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  (
+    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
   fakes.renderers.length = 0;
   container = document.createElement('div');
   document.body.appendChild(container);
@@ -122,16 +132,26 @@ describe('NexgraphCanvas nodeDragMode', () => {
     expect(renderers()).toHaveLength(1); // a prop change never rebuilds the renderer
   });
 
-  it('defaults to off when the prop is omitted', async () => {
+  it('lets the renderer default the mode when the prop is omitted', async () => {
     await render(canvas());
-    expect(lastRenderer().options.nodeDragMode).toBe('off');
+    expect(lastRenderer().options.nodeDragMode).toBeUndefined();
+    expect(lastRenderer().setNodeDragMode).toHaveBeenLastCalledWith('off');
+
+    await render(canvas({ nodeDragMode: 'pin' }));
+    expect(lastRenderer().setNodeDragMode).toHaveBeenLastCalledWith('pin');
+
+    await render(canvas());
+    expect(lastRenderer().setNodeDragMode).toHaveBeenLastCalledWith('off');
   });
 });
 
 describe('NexgraphCanvas labelFont', () => {
   it('does not reload the font the renderer was constructed with', async () => {
     await render(canvas({ labelFont: { family: 'A', weight: 500 } }));
-    expect(lastRenderer().options.labelFont).toEqual({ family: 'A', weight: 500 });
+    expect(lastRenderer().options.labelFont).toEqual({
+      family: 'A',
+      weight: 500,
+    });
     expect(lastRenderer().setLabelFont).not.toHaveBeenCalled();
 
     // A new object with the same content (inline prop) is not a change.
@@ -144,12 +164,17 @@ describe('NexgraphCanvas labelFont', () => {
 
     await render(canvas({ labelFont: { family: 'B', url: '/b.woff2' } }));
     expect(lastRenderer().setLabelFont).toHaveBeenCalledTimes(1);
-    expect(lastRenderer().setLabelFont).toHaveBeenLastCalledWith({ family: 'B', url: '/b.woff2' });
+    expect(lastRenderer().setLabelFont).toHaveBeenLastCalledWith({
+      family: 'B',
+      url: '/b.woff2',
+    });
 
     await render(canvas({ labelFont: { family: 'B', url: '/b.woff2' } }));
     expect(lastRenderer().setLabelFont).toHaveBeenCalledTimes(1);
 
-    await render(canvas({ labelFont: { family: 'B', url: '/b.woff2', weight: 700 } }));
+    await render(
+      canvas({ labelFont: { family: 'B', url: '/b.woff2', weight: 700 } }),
+    );
     expect(lastRenderer().setLabelFont).toHaveBeenCalledTimes(2);
 
     // Dropping the prop returns to the default font.
@@ -159,13 +184,17 @@ describe('NexgraphCanvas labelFont', () => {
   });
 
   it('keeps working across a Strict Mode double mount', async () => {
-    await render(createElement(StrictMode, null, canvas({ labelFont: { family: 'A' } })));
+    await render(
+      createElement(StrictMode, null, canvas({ labelFont: { family: 'A' } })),
+    );
     expect(renderers().length).toBeGreaterThanOrEqual(2);
     const live = lastRenderer();
     expect(live.disposed).toBe(false);
     expect(live.setLabelFont).not.toHaveBeenCalled();
 
-    await render(createElement(StrictMode, null, canvas({ labelFont: { family: 'B' } })));
+    await render(
+      createElement(StrictMode, null, canvas({ labelFont: { family: 'B' } })),
+    );
     expect(live.setLabelFont).toHaveBeenCalledTimes(1);
     expect(live.setLabelFont).toHaveBeenLastCalledWith({ family: 'B' });
   });
@@ -174,7 +203,9 @@ describe('NexgraphCanvas labelFont', () => {
     // onReady runs inside the mount effect; its state update lands in the same render in which
     // the renderer becomes available, so the first labelFont effect already sees the new font.
     function Host(): ReactElement {
-      const [font, setFont] = useState<NexgraphCanvasProps['labelFont']>({ family: 'A' });
+      const [font, setFont] = useState<NexgraphCanvasProps['labelFont']>({
+        family: 'A',
+      });
       return createElement(NexgraphCanvas, {
         labelFont: font,
         onReady: () => setFont({ family: 'B' }),
@@ -192,7 +223,12 @@ describe('NexgraphCanvas labelFont', () => {
     await render(canvas({ labelFont: { family: 'A' } }));
     const first = lastRenderer();
 
-    await render(createElement(NexgraphCanvas, { key: 'again', labelFont: { family: 'B' } }));
+    await render(
+      createElement(NexgraphCanvas, {
+        key: 'again',
+        labelFont: { family: 'B' },
+      }),
+    );
     const second = lastRenderer();
     expect(second).not.toBe(first);
     expect(first.disposed).toBe(true);
@@ -201,9 +237,35 @@ describe('NexgraphCanvas labelFont', () => {
   });
 });
 
+describe('NexgraphCanvas selectionHighlight', () => {
+  it('defaults to true like the renderer when the prop is omitted', async () => {
+    await render(canvas());
+    expect(lastRenderer().options.selectionHighlight).toBeUndefined();
+    expect(lastRenderer().selectionHighlight).toBe(true);
+  });
+
+  it('applies an explicit false and restores the core default when the prop is dropped', async () => {
+    await render(canvas({ selectionHighlight: false }));
+    expect(lastRenderer().options.selectionHighlight).toBe(false);
+    expect(lastRenderer().selectionHighlight).toBe(false);
+
+    await render(canvas({ selectionHighlight: true }));
+    expect(lastRenderer().selectionHighlight).toBe(true);
+
+    await render(canvas());
+    expect(lastRenderer().selectionHighlight).toBe(true);
+  });
+});
+
 describe('NexgraphCanvas renderer option sync', () => {
   it('applies edgeWidth and label outline props after mount, with defaults when dropped', async () => {
-    await render(canvas({ edgeWidth: 1, labelOutlineWidth: 0.3, labelOutlineColor: [1, 0, 0, 1] }));
+    await render(
+      canvas({
+        edgeWidth: 1,
+        labelOutlineWidth: 0.3,
+        labelOutlineColor: [1, 0, 0, 1],
+      }),
+    );
     expect(lastRenderer().edgeWidth).toBe(1);
     expect(lastRenderer().labelOutlineWidth).toBe(0.3);
 

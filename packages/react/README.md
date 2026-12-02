@@ -43,7 +43,7 @@ The primary export is **`NexgraphCanvas`** — a full-size canvas inside a posit
 
 ### Props that mirror `RendererOptions`
 
-Types and details are documented in the [core README](https://www.npmjs.com/package/@nexgraph/core#renderer-options); the defaults are the same, with one exception.
+Types and details are documented in the [core README](https://www.npmjs.com/package/@nexgraph/core#renderer-options). The defaults are the same: omitted props are passed through so the renderer applies them.
 
 | Prop                                               | Default                                  |
 | -------------------------------------------------- | ---------------------------------------- |
@@ -58,7 +58,7 @@ Types and details are documented in the [core README](https://www.npmjs.com/pack
 | `labelFont`                                        | `{ family: 'Ubuntu', weight: 500 }`      |
 | `labelOutlineColor` / `labelOutlineWidth`          | `[0, 0, 0, 0.85]` / `0.15`               |
 | `nodeDragMode`                                     | `'off'`                                  |
-| **`selectionHighlight`**                           | **`false`** (core: `true`)               |
+| `selectionHighlight`                               | `true`                                   |
 
 With `nodeDragMode="pin"` or `"snapBack"` the component already forwards drags to its `ForceLayout` (pinned nodes stay put while the layout runs), so no extra wiring is needed.
 

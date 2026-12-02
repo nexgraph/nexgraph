@@ -179,7 +179,11 @@ function applyNexgraphEdgeColors(
 
 /** Stable identity of a label font request (object identity changes every render when passed inline). */
 function labelFontKeyOf(font: LabelFontOptions | undefined): string {
-  return JSON.stringify([font?.family ?? null, font?.weight ?? null, font?.url ?? null]);
+  return JSON.stringify([
+    font?.family ?? null,
+    font?.weight ?? null,
+    font?.url ?? null,
+  ]);
 }
 
 /** JSON object passed to {@link parseGraphAsync} (`'json'`), or pre-serialized UTF-8 text. */
@@ -218,13 +222,7 @@ export type NexgraphCanvasGraphProps = {
   edgeWeights?: Float32Array;
 };
 
-export type NexgraphCanvasProps = Omit<RendererOptions, 'parent' | 'selectionHighlight'> & {
-  /**
-   * Draw the selection rim on the clicked node (clicks still reach **`onNodeClick`** either way).
-   * Unlike {@link RendererOptions.selectionHighlight}, this defaults to **`false`** here.
-   * @defaultValue false
-   */
-  selectionHighlight?: boolean;
+export type NexgraphCanvasProps = Omit<RendererOptions, 'parent'> & {
   className?: string;
   style?: CSSProperties;
   /**
@@ -381,8 +379,9 @@ export type NexgraphCanvasProps = Omit<RendererOptions, 'parent' | 'selectionHig
  * Mounts a {@link Renderer} into a container `div` (full-size canvas).
  * Dispose runs on unmount.
  *
- * Props mirror {@link RendererOptions} (except **`parent`**, which is internal; **`selectionHighlight`**
- * defaults to **`false`** here). All options except **`contextOptions`** stay in sync after mount —
+ * Props mirror {@link RendererOptions} (except **`parent`**, which is internal) and use the same
+ * defaults — omitted fields are passed through as `undefined` so the renderer decides.
+ * All options except **`contextOptions`** stay in sync after mount —
  * **`labelFont`** changes go through {@link Renderer.setLabelFont}, **`nodeDragMode`** through
  * {@link Renderer.setNodeDragMode}. **`contextOptions`** only apply when the WebGL context is
  * created; to change them, remount (e.g. put a React **`key`** on **`NexgraphCanvas`**).
@@ -443,8 +442,8 @@ export const NexgraphCanvas = forwardRef<
     autoRotateSpeed = DEFAULT_AUTO_ROTATE_SPEED,
     enableNavigationControls = true,
     nodeInteractionRevision = 0,
-    selectionHighlight = false,
-    nodeDragMode = 'off',
+    selectionHighlight,
+    nodeDragMode,
   } = props;
 
   const hostRef = useRef<HTMLDivElement>(null);
@@ -524,7 +523,10 @@ export const NexgraphCanvas = forwardRef<
   const datasetPayload = datasetPayloadForWorker(dataset);
   const forceLayoutRef = useRef<ForceLayout | null>(null);
   /** Which label font each renderer instance was last given (constructor or `setLabelFont`). */
-  const appliedLabelFontRef = useRef<{ renderer: Renderer; key: string } | null>(null);
+  const appliedLabelFontRef = useRef<{
+    renderer: Renderer;
+    key: string;
+  } | null>(null);
 
   useEffect(() => {
     const el = hostRef.current;
@@ -553,7 +555,10 @@ export const NexgraphCanvas = forwardRef<
       nodeDragMode,
     });
 
-    appliedLabelFontRef.current = { renderer: r, key: labelFontKeyOf(labelFont) };
+    appliedLabelFontRef.current = {
+      renderer: r,
+      key: labelFontKeyOf(labelFont),
+    };
 
     r.setNodeDragPinCallback((indices, pinned, positions) =>
       forceLayout.setPinned(indices, pinned, positions),
@@ -597,12 +602,15 @@ export const NexgraphCanvas = forwardRef<
       maxVisibleLabels ?? MAX_VISIBLE_LABELS_UNLIMITED,
     );
     renderer.labelOutlineColor = labelOutlineColor ?? [0, 0, 0, 0.85];
-    renderer.labelOutlineWidth = labelOutlineWidth ?? DEFAULT_LABEL_OUTLINE_WIDTH;
+    renderer.labelOutlineWidth =
+      labelOutlineWidth ?? DEFAULT_LABEL_OUTLINE_WIDTH;
     renderer.setPixelRatioCap(pixelRatioCap ?? 2);
     renderer.setShowOverlay(showOverlay === true);
     renderer.lod.applySettings(lod);
     renderer.controls.enabled = enableNavigationControls !== false;
-    renderer.selectionHighlight = selectionHighlight;
+    // Same rules as the Renderer constructor: omitted props fall back to core defaults.
+    renderer.selectionHighlight = selectionHighlight !== false;
+    renderer.setNodeDragMode(nodeDragMode ?? 'off');
   }, [
     renderer,
     edgeOpacity,
@@ -618,12 +626,8 @@ export const NexgraphCanvas = forwardRef<
     lod,
     enableNavigationControls,
     selectionHighlight,
+    nodeDragMode,
   ]);
-
-  useEffect(() => {
-    if (!renderer) return;
-    renderer.setNodeDragMode(nodeDragMode);
-  }, [renderer, nodeDragMode]);
 
   // A renderer gets its first font from the constructor; any other font requested for that
   // instance (a prop change, or a remount whose props moved on) goes through setLabelFont.
@@ -716,7 +720,8 @@ export const NexgraphCanvas = forwardRef<
       resetPositions: () => {
         const r = rendererRef.current;
         const snapshot = initialPositionsRef.current;
-        if (!r || !snapshot || snapshot.length !== r.graph.nodeCount * 3) return;
+        if (!r || !snapshot || snapshot.length !== r.graph.nodeCount * 3)
+          return;
         forceLayoutRef.current?.stop();
         r.graph.updatePositions(new Float32Array(snapshot));
       },
