@@ -104,8 +104,10 @@ export interface ForceConfig {
   /**
    * After normal convergence, translate all nodes so the centroid sits on the layout center.
    * **`false`** avoids a final jump vs layouts exported from other tools; **`true`** helps camera-fit pipelines.
-   * Skipped while any node is pinned: pinned nodes must stay where the user put them, and shifting
-   * only the free nodes would distort the layout relative to those anchors.
+   * While any node is pinned, node positions are left untouched (pinned nodes must stay where the
+   * user put them, and shifting only the free nodes would distort the layout relative to those
+   * anchors). Instead the `stabilized` result carries `viewTarget`, the node centroid, so the host can
+   * re-aim the camera at it (see {@link ForceStabilizedResult.viewTarget}).
    */
   recenterOnFinish: boolean;
 
@@ -168,6 +170,11 @@ export interface ForceStabilizedResult {
   iteration: number;
   /** See {@link ForceTickResult.pinAck}. */
   pinAck: number;
+  /**
+   * Present when `recenterOnFinish` is on but nodes are pinned: positions were not moved, so this
+   * world-space centroid is offered for re-aiming the camera instead.
+   */
+  viewTarget?: [number, number, number];
 }
 
 export type ForceResponse = ForceTickResult | ForceStabilizedResult;
@@ -636,6 +643,22 @@ function applyLinkPassesSinglePass(
   }
 }
 
+function centroidOf(
+  positionsBuf: Float32Array,
+  nodeCountN: number,
+): [number, number, number] {
+  let cx = 0;
+  let cy = 0;
+  let cz = 0;
+  for (let i = 0; i < nodeCountN; i++) {
+    cx += positionsBuf[i * 3]!;
+    cy += positionsBuf[i * 3 + 1]!;
+    cz += positionsBuf[i * 3 + 2]!;
+  }
+  const inv = nodeCountN > 0 ? 1 / nodeCountN : 0;
+  return [cx * inv, cy * inv, cz * inv];
+}
+
 function recenter(
   positionsBuf: Float32Array,
   nodeCountN: number,
@@ -1088,12 +1111,17 @@ export class ForceSimulation {
         this.config.centerZ,
       );
     }
+    const viewTarget =
+      this.config.recenterOnFinish && this.pinnedIndices.size > 0
+        ? centroidOf(this.positionsBuf, this.nodeCount)
+        : undefined;
     const positionsCopy = new Float32Array(this.positionsBuf);
     const done: ForceStabilizedResult = {
       type: 'stabilized',
       positions: positionsCopy,
       iteration: this.iterationCount,
       pinAck: this.lastPinSeq,
+      ...(viewTarget ? { viewTarget } : {}),
     };
     this.emit(done);
     return;

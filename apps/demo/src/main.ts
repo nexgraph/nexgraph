@@ -431,9 +431,10 @@ forceLayout.onTick = (positions, _energy, iteration) => {
   renderer.graph.updatePositions(positions);
 };
 
-forceLayout.onStabilized = (positions, iteration) => {
+forceLayout.onStabilized = (positions, iteration, viewTarget) => {
   resetHeavyLayoutSmoothing();
   renderer.graph.updatePositions(positions);
+  if (viewTarget) renderer.setViewTarget(viewTarget);
   refreshAutoNodeScale();
   lastConvergedPhysicsFingerprint = stablePhysicsFingerprint();
   panel.setStatus(

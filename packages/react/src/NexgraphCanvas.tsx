@@ -533,9 +533,11 @@ export const NexgraphCanvas = forwardRef<
       r.graph.updatePositions(positions);
       onGraphLayoutTickRef.current?.(positions);
     };
-    forceLayout.onStabilized = (positions) => {
+    forceLayout.onStabilized = (positions, _iteration, viewTarget) => {
       r.graph.updatePositions(positions);
       onGraphLayoutTickRef.current?.(positions);
+      // Only set when recenterOnFinish is on and nodes are pinned (positions stay put, so the camera follows).
+      if (viewTarget) r.setViewTarget(viewTarget);
       // Do not call fitToData here — auto force layout must not move zoom / orbit target.
     };
 

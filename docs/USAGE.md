@@ -56,7 +56,7 @@ Start with `npm run dev` or `npm run dev:react-demo` and open the page under `/e
 ### Interaction
 
 - **`PickingSystem`** — CPU ray-vs-sphere hover/select against billboard-sized nodes (no GPU readback). An experimental GPU ID-buffer **`PickRenderer`** is exported for custom renderers.
-- **Node drag** — `RendererOptions.nodeDragMode` (`off` | `pin` | `snapBack`) enables `NodeDragController`; `ForceLayout.setPinned` / `pin` / `unpin` keep dragged nodes fixed in physics.
+- **Node drag** — `RendererOptions.nodeDragMode` (`off` | `pin` | `snapBack`) enables `NodeDragController`; `ForceLayout.setPinned` / `pin` / `unpin` keep dragged nodes fixed in physics. With `recenterOnFinish` on and nodes pinned, positions are not shifted; `onStabilized` receives a third `viewTarget` argument (the node centroid) to pass to `renderer.setViewTarget()`.
 
 ### Filters & utilities
 

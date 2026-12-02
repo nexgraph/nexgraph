@@ -3,6 +3,8 @@ import {
   FORCE_LAYOUT_DEFAULTS,
   ForceSimulation,
   TickScheduler,
+  type ForceResponse,
+  type ForceStabilizedResult,
   type ForceStartMsg,
 } from './ForceWorker';
 
@@ -158,6 +160,50 @@ describe('ForceSimulation', () => {
 
     expect(sim.running).toBe(false);
     expect(Array.from(sim.positions.slice(9, 12))).toEqual(before);
+  });
+
+  const runToEnd = (
+    recenterOnFinish: boolean,
+    pinned: number[],
+  ): { positions: number[]; last: ForceResponse } => {
+    let last!: ForceResponse;
+    const sim = new ForceSimulation(
+      { ...makeStart(), config: { ...config, recenterOnFinish } },
+      (r) => {
+        last = r;
+      },
+    );
+    sim.setPinned(pinned, true);
+    let ticks = 0;
+    while (sim.running && ticks < 200) {
+      sim.tick();
+      ticks++;
+    }
+    return { positions: Array.from(sim.positions), last };
+  };
+
+  it('offers the centroid as a view target instead of moving nodes when pinned', () => {
+    const withRecenter = runToEnd(true, [3]);
+    const without = runToEnd(false, [3]);
+
+    // Same positions as a run without recenterOnFinish: nothing was shifted.
+    expect(withRecenter.positions).toEqual(without.positions);
+    expect(withRecenter.last.type).toBe('stabilized');
+    const target = (withRecenter.last as ForceStabilizedResult).viewTarget;
+    expect(target).toBeDefined();
+    const p = withRecenter.positions;
+    const n = p.length / 3;
+    for (let axis = 0; axis < 3; axis++) {
+      let sum = 0;
+      for (let i = 0; i < n; i++) sum += p[i * 3 + axis]!;
+      expect(target![axis]).toBeCloseTo(sum / n, 4);
+    }
+    expect((without.last as ForceStabilizedResult).viewTarget).toBeUndefined();
+  });
+
+  it('does not offer a view target when nothing is pinned or recenter is off', () => {
+    expect((runToEnd(true, []).last as ForceStabilizedResult).viewTarget).toBeUndefined();
+    expect((runToEnd(false, [0]).last as ForceStabilizedResult).viewTarget).toBeUndefined();
   });
 
   it('separates overlapping nodes when collisionRadius is set', () => {

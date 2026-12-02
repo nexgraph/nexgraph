@@ -288,6 +288,20 @@ export class Renderer {
     this.onResize();
   }
 
+  /** Re-aim the orbit camera at a world-space point, keeping distance and angles. */
+  setViewTarget(target: ArrayLike<number>): void {
+    if (
+      !Number.isFinite(target[0]) ||
+      !Number.isFinite(target[1]) ||
+      !Number.isFinite(target[2])
+    ) {
+      return;
+    }
+    this.camera.state.target[0] = target[0]!;
+    this.camera.state.target[1] = target[1]!;
+    this.camera.state.target[2] = target[2]!;
+  }
+
   /** Change how dragged nodes behave on release; takes effect immediately. */
   setNodeDragMode(mode: NodeDragMode): void {
     this.nodeDrag.mode = mode;

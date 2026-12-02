@@ -50,8 +50,17 @@ export class ForceLayout {
     | null = null;
 
   /** Called when the simulation has converged and stopped. */
-  onStabilized: ((positions: Float32Array, iteration: number) => void) | null =
-    null;
+  onStabilized:
+    | ((
+        positions: Float32Array,
+        iteration: number,
+        /**
+         * Set when `recenterOnFinish` is on but nodes are pinned: positions were left alone, so aim the
+         * camera at this world-space point instead (e.g. `renderer.setViewTarget(viewTarget)`).
+         */
+        viewTarget?: [number, number, number],
+      ) => void)
+    | null = null;
 
   /** Whether the simulation is currently running. */
   running = false;
@@ -91,7 +100,7 @@ export class ForceLayout {
         this.onTick?.(msg.positions, msg.energy, msg.iteration);
       } else if (msg.type === 'stabilized') {
         this.running = false;
-        this.onStabilized?.(msg.positions, msg.iteration);
+        this.onStabilized?.(msg.positions, msg.iteration, msg.viewTarget);
       }
     };
 

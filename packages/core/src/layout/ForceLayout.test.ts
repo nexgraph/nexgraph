@@ -126,3 +126,32 @@ describe('ForceLayout in-flight tick reconciliation', () => {
     expect(Array.from(seen[0]!)).toEqual([0, 0, 0, 1, 0, 0]);
   });
 });
+
+describe('ForceLayout.onStabilized', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('forwards the view target when the worker offers one', () => {
+    const { layout, worker } = startLayout();
+    const calls: Array<[number, number, number] | undefined> = [];
+    layout.onStabilized = (_p, _i, viewTarget) => calls.push(viewTarget);
+
+    const stabilized = (viewTarget?: [number, number, number]): void => {
+      worker.onmessage?.({
+        data: {
+          type: 'stabilized',
+          positions: Float32Array.from([0, 0, 0, 1, 0, 0]),
+          iteration: 5,
+          pinAck: 0,
+          ...(viewTarget ? { viewTarget } : {}),
+        },
+      } as MessageEvent);
+    };
+    stabilized([1, 2, 3]);
+    stabilized();
+
+    expect(calls).toEqual([[1, 2, 3], undefined]);
+    expect(layout.running).toBe(false);
+  });
+});
