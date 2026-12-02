@@ -202,3 +202,71 @@ describe('loadLabelFont', () => {
     expect(await loadLabelFont({ family: 'Inter', weight: 600 })).toBe(false);
   });
 });
+
+describe('LabelFontSwitcher', () => {
+  type Font = import('./labelFont').LabelFontOptions;
+  const deferred = () => {
+    let resolve!: (changed: boolean) => void;
+    const promise = new Promise<boolean>((r) => (resolve = r));
+    return { promise, resolve };
+  };
+
+  async function setup() {
+    const { LabelFontSwitcher } = await freshModule();
+    const apply = vi.fn<(font?: Font) => void>();
+    const loads = new Map<string, ReturnType<typeof deferred>>();
+    const load = vi.fn((font?: Font) => {
+      const d = deferred();
+      loads.set(font?.family ?? '(default)', d);
+      return d.promise;
+    });
+    return { switcher: new LabelFontSwitcher(apply, load), apply, loads, load };
+  }
+
+  it('rebuilds after the constructor font loaded, but only if it changed something', async () => {
+    const { switcher, apply, loads } = await setup();
+    const a = switcher.initial({ family: 'A' });
+    loads.get('A')!.resolve(false);
+    await a;
+    expect(apply).not.toHaveBeenCalled();
+
+    const b = switcher.initial({ family: 'B' });
+    loads.get('B')!.resolve(true);
+    await b;
+    expect(apply).toHaveBeenCalledOnce();
+    expect(apply).toHaveBeenCalledWith({ family: 'B' });
+  });
+
+  it('lets setLabelFont override a constructor font that is still loading', async () => {
+    const { switcher, apply, loads } = await setup();
+    const initial = switcher.initial({ family: 'Slow' });
+    const later = switcher.set({ family: 'Fast' });
+
+    loads.get('Fast')!.resolve(true);
+    await later;
+    loads.get('Slow')!.resolve(true); // finishes last, must not win
+    await initial;
+
+    expect(apply).toHaveBeenCalledOnce();
+    expect(apply).toHaveBeenCalledWith({ family: 'Fast' });
+  });
+
+  it('applies an explicit font even when loading changed nothing (system font)', async () => {
+    const { switcher, apply, loads } = await setup();
+    const p = switcher.set({ family: 'Georgia' });
+    loads.get('Georgia')!.resolve(false);
+    await p;
+    expect(apply).toHaveBeenCalledWith({ family: 'Georgia' });
+  });
+
+  it('keeps only the newest of several explicit changes', async () => {
+    const { switcher, apply, loads } = await setup();
+    const first = switcher.set({ family: 'One' });
+    const second = switcher.set({ family: 'Two' });
+    loads.get('Two')!.resolve(true);
+    await second;
+    loads.get('One')!.resolve(true);
+    await first;
+    expect(apply.mock.calls).toEqual([[{ family: 'Two' }]]);
+  });
+});

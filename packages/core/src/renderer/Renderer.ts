@@ -11,7 +11,7 @@ import { NodeRenderer } from './NodeRenderer';
 import { OrbitControls } from './OrbitControls';
 import { RenderLoop } from './RenderLoop';
 import { createSdfAtlas } from './SdfAtlas';
-import { loadLabelFont, resolveLabelFont, type LabelFontOptions } from './labelFont';
+import { LabelFontSwitcher, resolveLabelFont, type LabelFontOptions } from './labelFont';
 import { createWebGL2Context, type ContextOptions } from './gl/context';
 import {
   normalizeBackgroundColor,
@@ -260,7 +260,9 @@ export class Renderer {
   private nodeRenderer: NodeRenderer | null = null;
   private edgeRenderer: EdgeRenderer | null = null;
   private labelRenderer: LabelRenderer | null = null;
-  private labelFontEpoch = 0;
+  private readonly labelFontSwitcher = new LabelFontSwitcher((font) =>
+    this.rebuildLabelAtlas(font),
+  );
   private disposed = false;
   private drawCallback: DrawCallback | null = null;
   private beforeFrameCallback: BeforeFrameCallback | null = null;
@@ -327,12 +329,7 @@ export class Renderer {
     // loads), then rebuild the atlas once the requested font is ready.
     const atlas = createSdfAtlas(this.gl, resolveLabelFont(options.labelFont));
     this.labelRenderer = new LabelRenderer(this.gl, atlas);
-    const initialFontEpoch = ++this.labelFontEpoch;
-    void loadLabelFont(options.labelFont).then((changed) => {
-      if (changed && initialFontEpoch === this.labelFontEpoch) {
-        this.rebuildLabelAtlas(options.labelFont);
-      }
-    });
+    void this.labelFontSwitcher.initial(options.labelFont);
 
     this.picking = new PickingSystem(this.canvas);
     this.nodeDrag = new NodeDragController(
@@ -402,10 +399,7 @@ export class Renderer {
    * A later call supersedes an earlier one that is still loading.
    */
   async setLabelFont(font?: LabelFontOptions): Promise<void> {
-    const epoch = ++this.labelFontEpoch;
-    await loadLabelFont(font);
-    if (epoch !== this.labelFontEpoch) return;
-    this.rebuildLabelAtlas(font);
+    await this.labelFontSwitcher.set(font);
   }
 
   private rebuildLabelAtlas(font?: LabelFontOptions): void {

@@ -79,6 +79,40 @@ export function resolveLabelFont(font?: LabelFontOptions): ResolvedLabelFont {
   };
 }
 
+// ── Switching ──────────────────────────────────────────────────────
+
+/**
+ * Decides when a loaded label font is applied to the atlas. Every request bumps an epoch and only
+ * the newest one may apply, so a slow font (constructor option or an earlier `setLabelFont`) can
+ * never overwrite a later choice.
+ */
+export class LabelFontSwitcher {
+  private epoch = 0;
+
+  constructor(
+    /** Rebuild the glyph atlas for `font`. */
+    private readonly apply: (font?: LabelFontOptions) => void,
+    private readonly load: (font?: LabelFontOptions) => Promise<boolean> = loadLabelFont,
+  ) {}
+
+  /**
+   * Font passed at construction: the atlas already exists (drawn with the fallback stack), so
+   * rebuild only when loading made a web font available.
+   */
+  async initial(font?: LabelFontOptions): Promise<void> {
+    const epoch = ++this.epoch;
+    const changed = await this.load(font);
+    if (changed && epoch === this.epoch) this.apply(font);
+  }
+
+  /** Explicit change: load, then rebuild once unless a newer request superseded this one. */
+  async set(font?: LabelFontOptions): Promise<void> {
+    const epoch = ++this.epoch;
+    await this.load(font);
+    if (epoch === this.epoch) this.apply(font);
+  }
+}
+
 // ── Loading ────────────────────────────────────────────────────────
 
 /**
