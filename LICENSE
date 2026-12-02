@@ -19,3 +19,14 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+Third-party material
+
+@nexgraph/core bundles the Ubuntu Medium font (Latin subset, copyright
+2011 Canonical Ltd.) as the default node-label font. It is licensed under
+the Ubuntu Font Licence 1.0, not the MIT licence above. The licence text
+and provenance are in packages/core/licenses/ (shipped as licenses/ in the
+npm package). The package.json "license" field is therefore
+"MIT AND Ubuntu-font-1.0".
