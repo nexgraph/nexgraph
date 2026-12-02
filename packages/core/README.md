@@ -1,15 +1,14 @@
 # @nexgraph/core
 
-[![npm version](https://img.shields.io/npm/v/@nexgraph/core.svg)](https://www.npmjs.com/package/@nexgraph/core)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![demo](https://img.shields.io/badge/demo-live-59d8e8?style=flat-square&labelColor=0f1217)](https://nexgraph-demos.vercel.app)
+[![npm](https://img.shields.io/npm/v/@nexgraph/core?style=flat-square&color=59d8e8&labelColor=0f1217)](https://www.npmjs.com/package/@nexgraph/core)
+[![license](https://img.shields.io/badge/license-MIT-6ee7b7?style=flat-square&labelColor=0f1217)](https://github.com/nexgraph/nexgraph/blob/main/LICENSE)
 
-**GPU-first WebGL2 graph visualization** for the browser — batched node billboards, chunked edges, frustum-aware draws, and LOD-oriented scalability for large graphs. Built on **typed arrays and first-party shaders**, not a bundled scene engine.
+GPU-first WebGL2 graph visualization for the browser — batched node discs, chunked edges, frustum-aware draws and LOD for large graphs. Built on typed arrays and first-party shaders, not a bundled scene engine.
 
-**Repository & samples:** [github.com/nexgraph/nexgraph](https://github.com/nexgraph/nexgraph)
+**Live demos:** [all examples](https://nexgraph-demos.vercel.app) · [vanilla playground](https://nexgraph-demos.vercel.app/core/)
 
-React bindings ship separately as [**`@nexgraph/react`**](https://www.npmjs.com/package/@nexgraph/react).
-
----
+React bindings ship separately as [`@nexgraph/react`](https://www.npmjs.com/package/@nexgraph/react). Source: [github.com/nexgraph/nexgraph](https://github.com/nexgraph/nexgraph).
 
 ## Install
 
@@ -17,43 +16,18 @@ React bindings ship separately as [**`@nexgraph/react`**](https://www.npmjs.com/
 npm install @nexgraph/core
 ```
 
-This package is **ESM-only** (`"type": "module"`). It has **no React dependency** — bring any framework or vanilla TypeScript.
+ESM-only, no React dependency. You need a **WebGL2** context (`canvas.getContext('webgl2')`) and a bundler that resolves **workers** for parsing and force layout (Vite and webpack 5 work out of the box).
 
-### Requirements
+## Features
 
-- A runtime with **`WebGL2`** (`canvas.getContext('webgl2')`).
-- Parsing and force simulation use **workers**; bundle your app so worker URLs resolve correctly (Vite, webpack 5, etc.).
+- **`Renderer`** — canvas, orbit camera, instanced node discs, chunked edges, SDF labels, LOD, optional debug overlay
+- **`GraphStore`** — typed-array positions, sizes, colours, edges and labels
+- **`ForceLayout`** — Barnes–Hut worker simulation (`FORCE_LAYOUT_DEFAULTS`, `createForceConfigPreset`)
+- **`parseGraphAsync`** — JSON or CSV in a worker, typed arrays back on the main thread
+- **`PickingSystem`** — CPU ray-vs-sphere picking (no GPU readback)
+- Bundled **Ubuntu Medium** label font, swappable via `labelFont` / `setLabelFont`
 
----
-
-## What you get
-
-| Area               | Main types                                                                                                                                                                                                                                                                                                                                             |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Rendering**      | [`Renderer`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/renderer/Renderer.ts), [`RendererOptions`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/renderer/Renderer.ts)                                                                                                                                        |
-| **Graph buffers**  | [`GraphStore`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/graph/GraphStore.ts) — positions, sizes, colors, edges, labels                                                                                                                                                                                                         |
-| **Camera & orbit** | [`Camera`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/renderer/Camera.ts), [`OrbitControls`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/renderer/OrbitControls.ts)                                                                                                                                         |
-| **Layout**         | [`ForceLayout`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/layout/ForceLayout.ts), [`FORCE_LAYOUT_DEFAULTS`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/layout/ForceWorker.ts), [`createForceConfigPreset`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/layout/forceLayoutPresets.ts) |
-| **Ingest**         | [`parseGraphAsync`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/workers/parseGraphAsync.ts) — JSON/CSV in a worker → typed [`ParseResult`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/workers/GraphParseWorker.ts)                                                                                          |
-| **Labels**         | SDF glyph atlas with a bundled default font — `labelFont`, `labelOutlineColor`, `labelOutlineWidth` on `RendererOptions`, `Renderer.setLabelFont()`                                                                                                                                                                                                    |
-| **Interaction**    | [`PickingSystem`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/interaction/PickingSystem.ts) — CPU ray-vs-sphere picking (no GPU readback) against billboard-sized nodes                                                                                                                                                           |
-| **LOD / scale**    | [`LODController`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/lod/LODController.ts), helpers like [`suggestedNodeSizeMultiplierFromLayout`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/layout/autoNodeScale.ts)                                                                                             |
-
-Typical app flow:
-
-1. Create a **`Renderer`** with a DOM **`parent`** element.
-2. Fill **`renderer.graph`** (`setNodes` / `setEdges`) or load via **`parseGraphAsync`**.
-3. Optionally run **`ForceLayout`**, pushing **`onTick`** positions into **`graph.updatePositions`**.
-4. Call **`renderer.start()`** (animation loop). Use **`renderer.fitToData()`** to frame the graph.
-5. On teardown: **`forceLayout.dispose()`**, **`renderer.dispose()`**.
-
-[`Renderer`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/renderer/Renderer.ts) also exposes **`setDrawCallback`** / **`setBeforeFrameCallback`** for custom GL work or smoothing between frames.
-
----
-
-## Usage example (minimal)
-
-Load topology-only JSON (seeded positions + optional labels). To run physics when **`result.layoutSuggested`** is true, wire **`ForceLayout`** and call **`start`** with **`graph.positions`**, **`graph.edgeIndices`**, counts, and **`ForceConfig`** — see **`ForceLayout`** in the package exports.
+## Quick start
 
 ```ts
 import { Renderer, parseGraphAsync } from '@nexgraph/core';
@@ -83,9 +57,11 @@ void loadJson(
 );
 ```
 
-**Controls (orbit camera):** left-drag rotates; right-drag or Shift-drag pans the look-at target; wheel zooms distance.
+Typical flow: create a `Renderer` with a DOM `parent`, fill `renderer.graph` (`setNodes` / `setEdges`) or load with `parseGraphAsync`, optionally run `ForceLayout` and push `onTick` positions into `graph.updatePositions`, then `start()`. Frame the graph with `fitToData()`. On teardown: `forceLayout.dispose()`, `renderer.dispose()`.
 
----
+**Controls:** left-drag rotates; right-drag or Shift-drag pans the look-at target; wheel zooms distance.
+
+When `parseGraphAsync` sets `result.layoutSuggested`, wire `ForceLayout` and call `start` with `graph.positions`, `graph.edgeIndices`, counts and a `ForceConfig`.
 
 ## Renderer options
 
@@ -144,13 +120,7 @@ layout.onStabilized = (positions, _iteration, viewTarget) => {
 };
 ```
 
----
-
-## Advanced exports
-
-[`packages/core/src/index.ts`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/index.ts) also exports lower-level render helpers (`NodeRenderer`, `EdgeRenderer`, GL utilities, math namespaces). Treat those as **power-user APIs** — they may change more often than **`Renderer`** / **`GraphStore`** / **`ForceLayout`**.
-
----
+`NexgraphCanvas` does this wiring itself.
 
 ## Label font
 
@@ -174,19 +144,15 @@ await renderer.setLabelFont(); // back to the bundled Ubuntu
 
 A later `setLabelFont` call supersedes one still loading, including the constructor font. A font that fails to load logs a warning and labels keep the fallback stack. The atlas contains printable ASCII only. `labelOutlineColor` / `labelOutlineWidth` control the dark halo around each letter. Lower-level pieces (`loadLabelFont`, `resolveLabelFont`, `createSdfAtlas`, `DEFAULT_LABEL_FONT_FAMILY`, `DEFAULT_LABEL_FONT_WEIGHT`, `DEFAULT_LABEL_OUTLINE_WIDTH`) are exported for custom renderers.
 
----
+[`packages/core/src/index.ts`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/index.ts) also exports lower-level render helpers (`NodeRenderer`, `EdgeRenderer`, GL utilities, math namespaces). Treat those as power-user APIs — they may change more often than `Renderer` / `GraphStore` / `ForceLayout`.
 
-## Documentation & demos
+## Docs
 
-- Monorepo **integration guide** (roles of packages, longer sketches): [USAGE.md](https://github.com/nexgraph/nexgraph/blob/main/docs/USAGE.md) in the repo.
-- **Vanilla reference app:** clone the repo and run `npm install && npm run dev` (demo workspace).
-- **React reference app:** `npm run dev:react-demo` (see [`apps/react-demo`](https://github.com/nexgraph/nexgraph/tree/main/apps/react-demo) and [`@nexgraph/react`](https://www.npmjs.com/package/@nexgraph/react)).
-- **Focused examples:** `examples/basic.html`, `examples/force-layout.html`, `examples/labels-picking.html`, `examples/dna-helix.html`, `examples/galaxy.html`, `examples/lorenz.html`, `examples/torus-knot.html`, `examples/hubs.html`, `examples/gpu-stress.html`, `examples/chaos-bloom.html` in either app — source in `src/examples/`.
-
----
+- [Integration guide](https://github.com/nexgraph/nexgraph/blob/main/docs/USAGE.md) — package roles, embedding sketches and the demo apps.
+- [Live demos](https://nexgraph-demos.vercel.app) — playgrounds and focused examples (clone the repo and run `npm run dev` / `npm run dev:react-demo` to work locally).
 
 ## License
 
 MIT © see [`LICENSE`](https://github.com/nexgraph/nexgraph/blob/main/LICENSE) in the repository.
 
-The bundled default label font, **Ubuntu Medium** (© 2011 Canonical Ltd.), is licensed under the [Ubuntu Font Licence 1.0](./licenses/UBUNTU-FONT-LICENCE.txt) (see [`licenses/`](./licenses)).
+The bundled default label font, **Ubuntu Medium** (© 2011 Canonical Ltd.), is licensed under the [Ubuntu Font Licence 1.0](https://github.com/nexgraph/nexgraph/blob/main/packages/core/licenses/UBUNTU-FONT-LICENCE.txt).

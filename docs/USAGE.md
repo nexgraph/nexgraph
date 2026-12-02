@@ -1,8 +1,10 @@
 # Nexgraph — package roles & app integration
 
-**Package integration guide.** For minimal npm usage see [core](../packages/core/README.md) and [react](../packages/react/README.md). Project overview: [../README.md](../README.md).
+**Package integration guide.** For the public API see the [core](../packages/core/README.md) and [react](../packages/react/README.md) READMEs. Project overview: [../README.md](../README.md).
 
-This repo is an npm workspace monorepo. **`@nexgraph/core`** is the engine; **`@nexgraph/demo`** is the vanilla reference app; **`apps/react-demo`** is a **React + Vite** sample; **`@nexgraph/react`** ships **`NexgraphCanvas`** (see below).
+**Live demos:** [all examples](https://nexgraph-demos.vercel.app) · [vanilla playground](https://nexgraph-demos.vercel.app/core/) · [React playground](https://nexgraph-demos.vercel.app/react/)
+
+This repo is an npm workspace monorepo. **`@nexgraph/core`** is the engine; **`@nexgraph/demo`** is the vanilla reference app; **`apps/react-demo`** is a **React + Vite** sample; **`@nexgraph/react`** ships **`NexgraphCanvas`**.
 
 ## Runnable examples
 
@@ -21,7 +23,7 @@ Each demo app also hosts ten focused example pages, mirrored across core and Rea
 | GPU galaxy (500k)          | `examples/gpu-stress.html`     | `examples/gpu-stress.html`     |
 | Chaos bloom (500k)         | `examples/chaos-bloom.html`    | `examples/chaos-bloom.html`    |
 
-The **full playgrounds** (control panel, file load, presets, filters, LOD) are at `/` of each app: locally `http://localhost:5140/` and `http://localhost:5141/`, hosted at `/core/` and `/react/`.
+The **full playgrounds** (control panel, file load, presets, filters, LOD) are at `/` of each app: locally `http://localhost:5140/` and `http://localhost:5141/`, hosted at [nexgraph-demos.vercel.app/core/](https://nexgraph-demos.vercel.app/core/) and [/react/](https://nexgraph-demos.vercel.app/react/).
 
 Start with `npm run dev` or `npm run dev:react-demo` and open the page under `/examples/`. The source for each example lives in `src/examples/` inside the corresponding app.
 
@@ -36,8 +38,8 @@ Start with `npm run dev` or `npm run dev:react-demo` and open the page under `/e
 - **`Renderer`** — Owns the canvas, **`GraphStore`** (GPU-backed positions, sizes, colors, edges, labels), orbit **`Camera`** / **`OrbitControls`**, frustum chunking, edges, instanced node billboards, optional SDF **labels**, LOD (**`LODController`**), optional **`DebugOverlay`**.
 - **`Camera` / `OrbitControls`** — Left-drag rotates (azimuth / elevation); right-drag or Shift-drag pans by moving the orbit **look-at target** in world space; wheel zooms **distance**. The camera is **not** continuously locked to the graph centroid — use **`fitToData()`** when you want framing centered on the current layout.
 - **`fitToData()`** — Sets orbit **target** to the node centroid and **distance** from the bounding radius (no-op if there are zero nodes).
-- **Label font** — Labels are SDF glyphs from an atlas rasterised with Canvas2D. The default is the bundled **Ubuntu Medium** (Latin subset, base64 WOFF2 loaded lazily as its own chunk and registered through `FontFace`, so it does not depend on CSP `font-src`); a system sans-serif draws the labels until it is ready, then the atlas is rebuilt. `RendererOptions.labelFont` / `renderer.setLabelFont({ family, weight?, url? })` pick another font: a system family, a family declared by the page's `@font-face`, or a font file `url` (`woff2` / `woff` / `ttf` / `otf`); `setLabelFont()` with no argument restores the default. A later call supersedes one still loading, and loading another `url` for a family/weight that already has one replaces the earlier file. Unknown or failed fonts fall back to the sans-serif stack. Only printable ASCII is in the atlas. The halo around each letter is set with `labelOutlineColor` / `labelOutlineWidth`. Ubuntu is under the Ubuntu Font Licence 1.0 (`packages/core/licenses`).
-- **Options and setters** — The full `RendererOptions` table and every setter (`setViewTarget`, `setLabelsVisible`, `setNodeDragMode`, `setPixelRatioCap`, `setShowOverlay`, `lod.applySettings`, …) are documented in the [core README](../packages/core/README.md#renderer-options).
+- **Label font** — SDF atlas; default is the bundled **Ubuntu Medium**, loaded lazily as a WOFF2 `FontFace` (no CSP `font-src` required). Options, supersede rules and fallbacks: [core README](../packages/core/README.md#label-font).
+- **Options and setters** — Full `RendererOptions` table and every setter: [core README](../packages/core/README.md#renderer-options).
 - **`setDrawCallback`** / **`setBeforeFrameCallback`** — Optional hooks for extra draws after the built-in passes and for work between **`Camera.update`** and scene draws (the demo uses **`setBeforeFrameCallback`** for layout smoothing); see **`apps/demo/src/main.ts`**.
 
 ### Graph data
@@ -58,7 +60,7 @@ Start with `npm run dev` or `npm run dev:react-demo` and open the page under `/e
 ### Interaction
 
 - **`PickingSystem`** — CPU ray-vs-sphere hover/select against billboard-sized nodes (no GPU readback). An experimental GPU ID-buffer **`PickRenderer`** is exported for custom renderers.
-- **Node drag** — `RendererOptions.nodeDragMode` (`off` | `pin` | `snapBack`) enables `NodeDragController`; `ForceLayout.setPinned` / `pin` / `unpin` keep dragged nodes fixed in physics; connect them with `renderer.setNodeDragPinCallback((indices, pinned, positions) => layout.setPinned(indices, pinned, positions))` (`NexgraphCanvas` does this itself). With `recenterOnFinish` on and nodes pinned, positions are not shifted; `onStabilized` receives a third `viewTarget` argument (the node centroid) to pass to `renderer.setViewTarget()`.
+- **Node drag** — Recipe for `nodeDragMode`, `setNodeDragPinCallback` and `viewTarget` when `recenterOnFinish` is on: [core README](../packages/core/README.md#dragging-nodes). `NexgraphCanvas` does this wiring itself.
 
 ### Filters & utilities
 
@@ -118,7 +120,7 @@ Dev server defaults to port **5141** (`vite.config.ts`). The playground uses the
 
 ### Current state
 
-- **`NexgraphCanvas`** — Creates **`Renderer`** with `parent` set to an internal full-size `div`; **`dispose()`** on unmount. Forwards **`RendererOptions`** except **`parent`**, with the same defaults; after mount, props stay applied (presentation options such as **`edgeOpacity`**, **`edgeWidth`**, **`nodeOpacity`**, **`nodeSizeMultiplier`**, **`maxVisibleLabels`**, **`backgroundColor`**, **`pixelRatioCap`**, **`showOverlay`**, **`lod`**, **`labelFont`**, **`labelOutlineColor`** / **`labelOutlineWidth`**, **`nodeDragMode`**, plus **`zoomDistance`**, **`autoRotate`** / **`autoRotateSpeed`**, **`enableNavigationControls`**). **`contextOptions`** apply only when the WebGL context is created — change them by remounting (React **`key`** on **`NexgraphCanvas`**). **`autoStart`** (default `true`) controls **`renderer.start()`**. Optional **`dataset`** (JSON text or object) is parsed with **`parseGraphAsync`** (`'json'`); topology-only results run **`ForceLayout`** automatically unless **`autoForceLayout`** is false, with **`forceLayoutPreset`** and **`onDatasetLoaded` / `onDatasetError`**. Typed buffers use **`graph`** (+ **`graphForceLayout`**, **`onGraphLayoutTick`**, **`fitGraph`**); callbacks include **`nodeColor` / `linkColor`** and **`onNodeClick`**. Imperative access via **`onReady(renderer)`** or the forwarded **`ref`** (**`NexgraphCanvasHandle`**: `zoomToFit`, `setZoomDistance`, `getZoomDistance`, `startLayout`, `stopLayout`, `resetPositions`, `getGraphPositions`). Every prop with its default is tabulated in the [react README](../packages/react/README.md#api-overview).
+- **`NexgraphCanvas`** — Lifecycle-safe `Renderer` mount (`dispose()` on unmount). Accepts every `RendererOptions` field except `parent`, with the same defaults. React-specific props (`dataset`, `graph`, the ref handle, colour callbacks, …), sync rules and the compact prop table: [react README](../packages/react/README.md#api).
 
 Build output: **`npm run build --workspace=@nexgraph/react`** → **`dist/`** (ESM + `.d.ts`). **`peerDependencies`**: **`react`**, **`react-dom`** (^18 / ^19).
 
