@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { NexgraphCanvas } from '@nexgraph/react';
 import {
   EXAMPLE_CONFIG,
+  exampleEdgeColors,
   generateStressGraph,
   mountFpsMeter,
 } from '@nexgraph/demo-kit';
@@ -13,6 +14,7 @@ const config = EXAMPLE_CONFIG.stress;
 
 export function App() {
   const [graph] = useState(() => generateStressGraph(config));
+  const edgeColors = exampleEdgeColors(graph.edgeIndices.length / 2, config.edgeColor);
 
   return (
     <NexgraphCanvas
@@ -21,10 +23,12 @@ export function App() {
         edges: graph.edgeIndices,
         colors: graph.colors,
         sizes: graph.sizes,
+        edgeColors,
       }}
       fitGraph={false}
       zoomDistance={config.zoomDistance}
       edgeOpacity={config.edgeOpacity}
+      edgeWidth={config.edgeWidth}
       nodeSizeMultiplier={config.nodeSizeMultiplier ?? 1}
       autoRotate
       autoRotateSpeed={config.autoRotateSpeed}

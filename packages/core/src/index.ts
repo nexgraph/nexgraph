@@ -4,9 +4,12 @@ export {
   Renderer,
   clampPresentationScale,
   clampEdgeOpacity,
+  clampEdgeWidth,
   clampNodeOpacity,
   clampVisibleLabelCount,
   MAX_VISIBLE_LABELS_UNLIMITED,
+  DEFAULT_EDGE_WIDTH,
+  MAX_EDGE_WIDTH,
   normalizeBackgroundColor,
   DEFAULT_BACKGROUND_COLOR,
 } from './renderer/Renderer';

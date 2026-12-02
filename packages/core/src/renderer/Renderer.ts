@@ -51,6 +51,21 @@ export function clampEdgeOpacity(x: number): number {
   return Math.min(x, 1);
 }
 
+/** Default edge stroke width in CSS pixels ({@link Renderer.edgeWidth}). */
+export const DEFAULT_EDGE_WIDTH = 2;
+
+/** Upper bound for {@link clampEdgeWidth}. */
+export const MAX_EDGE_WIDTH = 64;
+
+/**
+ * Clamp edge stroke width in CSS pixels for {@link Renderer.edgeWidth}.
+ * Invalid / negative values → {@link DEFAULT_EDGE_WIDTH}; `0` stays `0`.
+ */
+export function clampEdgeWidth(x: number): number {
+  if (!Number.isFinite(x) || x < 0) return DEFAULT_EDGE_WIDTH;
+  return Math.min(x, MAX_EDGE_WIDTH);
+}
+
 /** Clamp node billboard opacity for {@link Renderer.nodeOpacity} (same rules as {@link clampEdgeOpacity}). */
 export const clampNodeOpacity = clampEdgeOpacity;
 
@@ -99,6 +114,11 @@ export interface RendererOptions {
   maxVisibleLabels?: number;
   /** Edge line transparency — multiplied with per-edge alpha in the edge shader. @defaultValue 1 */
   edgeOpacity?: number;
+  /**
+   * Edge stroke width in CSS pixels, forwarded to {@link EdgeRenderer.lineWidth}.
+   * @defaultValue {@link DEFAULT_EDGE_WIDTH}
+   */
+  edgeWidth?: number;
   /** Node billboard transparency — multiplied with per-node attribute alpha (and rim AA) in the node shader. @defaultValue 1 */
   nodeOpacity?: number;
   /**
@@ -196,6 +216,12 @@ export class Renderer {
   edgeOpacity: number;
 
   /**
+   * Edge stroke width in CSS pixels. Applied to {@link EdgeRenderer.lineWidth} each frame.
+   * Does not change stored edge geometry.
+   */
+  edgeWidth: number;
+
+  /**
    * Global multiplier on node billboard alpha after lighting (multiplies the attribute alpha from {@link GraphStore.colors}, then the ~1 px screen-space AA coverage).
    * Does not change stored colors.
    *
@@ -265,6 +291,7 @@ export class Renderer {
     this.labelOutlineColor = options.labelOutlineColor ?? [0, 0, 0, 0.85];
     this.labelOutlineWidth = options.labelOutlineWidth ?? DEFAULT_LABEL_OUTLINE_WIDTH;
     this.edgeOpacity = clampEdgeOpacity(options.edgeOpacity ?? 1);
+    this.edgeWidth = clampEdgeWidth(options.edgeWidth ?? DEFAULT_EDGE_WIDTH);
     this.nodeOpacity = clampNodeOpacity(options.nodeOpacity ?? 1);
     this.selectionHighlight = options.selectionHighlight !== false;
     this.parent = options.parent;
@@ -604,6 +631,7 @@ export class Renderer {
 
         this.edgeRenderer.maxDist = this.lod.settings.edgeMaxDistance;
         this.edgeRenderer.edgeAlpha = clampEdgeOpacity(this.edgeOpacity);
+        this.edgeRenderer.lineWidth = clampEdgeWidth(this.edgeWidth);
 
         const visibleEdgeChunks = this.chunkIndex.getVisibleEdgeChunks(
           this.frustum,

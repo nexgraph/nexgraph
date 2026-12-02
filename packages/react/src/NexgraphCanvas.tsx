@@ -11,9 +11,11 @@ import {
   Renderer,
   clampPresentationScale,
   clampEdgeOpacity,
+  clampEdgeWidth,
   clampNodeOpacity,
   clampVisibleLabelCount,
   MAX_VISIBLE_LABELS_UNLIMITED,
+  DEFAULT_EDGE_WIDTH,
   DEFAULT_LABEL_OUTLINE_WIDTH,
   ForceLayout,
   applyDegreeWeightFilters,
@@ -417,6 +419,7 @@ export const NexgraphCanvas = forwardRef<
     labelOutlineColor,
     labelOutlineWidth,
     edgeOpacity,
+    edgeWidth,
     nodeOpacity,
     backgroundColor,
     onNodeClick,
@@ -526,6 +529,7 @@ export const NexgraphCanvas = forwardRef<
       labelOutlineColor,
       labelOutlineWidth,
       edgeOpacity,
+      edgeWidth,
       nodeOpacity,
       backgroundColor,
       selectionHighlight,
@@ -564,6 +568,7 @@ export const NexgraphCanvas = forwardRef<
   useEffect(() => {
     if (!renderer) return;
     renderer.edgeOpacity = clampEdgeOpacity(edgeOpacity ?? 1);
+    renderer.edgeWidth = clampEdgeWidth(edgeWidth ?? DEFAULT_EDGE_WIDTH);
     renderer.nodeOpacity = clampNodeOpacity(nodeOpacity ?? 1);
     renderer.backgroundColor = backgroundColor;
     renderer.nodeSizeMultiplier = clampPresentationScale(
@@ -582,6 +587,7 @@ export const NexgraphCanvas = forwardRef<
   }, [
     renderer,
     edgeOpacity,
+    edgeWidth,
     nodeOpacity,
     backgroundColor,
     nodeSizeMultiplier,
