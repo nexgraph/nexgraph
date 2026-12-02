@@ -104,6 +104,8 @@ export interface ForceConfig {
   /**
    * After normal convergence, translate all nodes so the centroid sits on the layout center.
    * **`false`** avoids a final jump vs layouts exported from other tools; **`true`** helps camera-fit pipelines.
+   * Skipped while any node is pinned: pinned nodes must stay where the user put them, and shifting
+   * only the free nodes would distort the layout relative to those anchors.
    */
   recenterOnFinish: boolean;
 
@@ -1049,7 +1051,7 @@ export class ForceSimulation {
 
   if (cooled || exhausted || quiet) {
     this.isRunning = false;
-    if (this.config.recenterOnFinish) {
+    if (this.config.recenterOnFinish && this.pinnedIndices.size === 0) {
       recenter(
         this.positionsBuf,
         this.nodeCount,

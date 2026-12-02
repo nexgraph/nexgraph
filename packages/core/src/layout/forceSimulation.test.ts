@@ -74,6 +74,50 @@ describe('ForceSimulation', () => {
     ]);
   });
 
+  it('recenters the centroid on finish when nothing is pinned', () => {
+    const start: ForceStartMsg = {
+      ...makeStart(),
+      config: { ...config, recenterOnFinish: true },
+    };
+    const sim = new ForceSimulation(start, () => {});
+    let ticks = 0;
+    while (sim.running && ticks < 200) {
+      sim.tick();
+      ticks++;
+    }
+
+    const p = sim.positions;
+    let cx = 0;
+    let cy = 0;
+    let cz = 0;
+    for (let i = 0; i < 4; i++) {
+      cx += p[i * 3]!;
+      cy += p[i * 3 + 1]!;
+      cz += p[i * 3 + 2]!;
+    }
+    expect(cx / 4).toBeCloseTo(0, 3);
+    expect(cy / 4).toBeCloseTo(0, 3);
+    expect(cz / 4).toBeCloseTo(0, 3);
+  });
+
+  it('leaves pinned nodes in place when recenterOnFinish runs', () => {
+    const start: ForceStartMsg = {
+      ...makeStart(),
+      config: { ...config, recenterOnFinish: true },
+    };
+    const sim = new ForceSimulation(start, () => {});
+    sim.setPinned([3], true);
+    const before = Array.from(sim.positions.slice(9, 12));
+    let ticks = 0;
+    while (sim.running && ticks < 200) {
+      sim.tick();
+      ticks++;
+    }
+
+    expect(sim.running).toBe(false);
+    expect(Array.from(sim.positions.slice(9, 12))).toEqual(before);
+  });
+
   it('separates overlapping nodes when collisionRadius is set', () => {
     const start: ForceStartMsg = {
       ...makeStart(),
