@@ -27,6 +27,7 @@ import {
   type ForceLayoutPresetId,
   type GraphJsonDocument,
   type GraphStore,
+  type LabelFontOptions,
   type ParseResult,
   type RendererOptions,
 } from '@nexgraph/core';
@@ -174,6 +175,11 @@ function applyNexgraphEdgeColors(
     }
     graph.updateEdgeColors(buf);
   }
+}
+
+/** Stable identity of a label font request (object identity changes every render when passed inline). */
+function labelFontKeyOf(font: LabelFontOptions | undefined): string {
+  return JSON.stringify([font?.family ?? null, font?.weight ?? null, font?.url ?? null]);
 }
 
 /** JSON object passed to {@link parseGraphAsync} (`'json'`), or pre-serialized UTF-8 text. */
@@ -508,6 +514,8 @@ export const NexgraphCanvas = forwardRef<
 
   const datasetPayload = datasetPayloadForWorker(dataset);
   const forceLayoutRef = useRef<ForceLayout | null>(null);
+  /** Which label font each renderer instance was last given (constructor or `setLabelFont`). */
+  const appliedLabelFontRef = useRef<{ renderer: Renderer; key: string } | null>(null);
 
   useEffect(() => {
     const el = hostRef.current;
@@ -535,6 +543,8 @@ export const NexgraphCanvas = forwardRef<
       selectionHighlight,
       nodeDragMode,
     });
+
+    appliedLabelFontRef.current = { renderer: r, key: labelFontKeyOf(labelFont) };
 
     r.setNodeDragPinCallback((indices, pinned, positions) =>
       forceLayout.setPinned(indices, pinned, positions),
@@ -606,21 +616,14 @@ export const NexgraphCanvas = forwardRef<
     renderer.setNodeDragMode(nodeDragMode);
   }, [renderer, nodeDragMode]);
 
-  // The initial font is passed to the Renderer constructor; only later changes reload it.
-  const appliedLabelFontRef = useRef<string | null>(null);
-  const labelFontKey = JSON.stringify([
-    labelFont?.family ?? null,
-    labelFont?.weight ?? null,
-    labelFont?.url ?? null,
-  ]);
+  // A renderer gets its first font from the constructor; any other font requested for that
+  // instance (a prop change, or a remount whose props moved on) goes through setLabelFont.
+  const labelFontKey = labelFontKeyOf(labelFont);
   useEffect(() => {
     if (!renderer) return;
-    if (appliedLabelFontRef.current === null) {
-      appliedLabelFontRef.current = labelFontKey;
-      return;
-    }
-    if (appliedLabelFontRef.current === labelFontKey) return;
-    appliedLabelFontRef.current = labelFontKey;
+    const applied = appliedLabelFontRef.current;
+    if (applied?.renderer === renderer && applied.key === labelFontKey) return;
+    appliedLabelFontRef.current = { renderer, key: labelFontKey };
     void renderer.setLabelFont(labelFont);
     // labelFont is represented by labelFontKey.
     // eslint-disable-next-line react-hooks/exhaustive-deps
