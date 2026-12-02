@@ -4,7 +4,7 @@
 [![npm core](https://img.shields.io/npm/v/@nexgraph/core.svg?label=%40nexgraph%2Fcore)](https://www.npmjs.com/package/@nexgraph/core)
 [![npm react](https://img.shields.io/npm/v/@nexgraph/react.svg?label=%40nexgraph%2Freact)](https://www.npmjs.com/package/@nexgraph/react)
 
-GPU-first WebGL2 graph visualization for the browser. TypedArrays in, batched draws out; worker parsers and force layout; a React binding when you want one.
+GPU-first WebGL2 graph visualization for the browser. TypedArrays in, batched draws out; worker parsers and force layout; SDF labels with a bundled default font you can swap; a React binding when you want one.
 
 **Live demos:** [all examples](https://nexgraph-demos.vercel.app) · [vanilla playground](https://nexgraph-demos.vercel.app/core) · [React playground](https://nexgraph-demos.vercel.app/react)
 
@@ -50,3 +50,5 @@ The corner badge shows FPS and the WebGL-reported GPU name.
 ## License
 
 [MIT](./LICENSE) © Piotr Francug.
+
+The default label font bundled in `@nexgraph/core`, **Ubuntu Medium** (© 2011 Canonical Ltd.), is licensed under the [Ubuntu Font Licence 1.0](./packages/core/licenses/UBUNTU-FONT-LICENCE.txt).
