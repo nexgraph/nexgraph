@@ -18,6 +18,8 @@ import {
   generateGraphAsync,
   mountFpsMeter,
   nodeSizeMultiplierFor,
+  shapeEdgeColors,
+  shapeEdgePresentation,
   shapeGraph,
   triggerGraphJsonDownload,
   type GraphData,
@@ -81,6 +83,7 @@ function assembleGraph(
       colors: shape.colors,
       sizes: styledSizes(shape.sizes, shape.positions.length / 3, shape.edgeIndices, nodeSizeMode),
       labels: shape.labels.length ? shape.labels : undefined,
+      edgeColors: shapeEdgeColors(shape.edgeIndices.length / 2, shapeId),
     };
   }
   if (!data) return null;
@@ -133,6 +136,7 @@ export function App(): ReactElement {
   const [minDegree, setMinDegree] = useState(DEMO_DEFAULTS.minDegree);
   const [minWeight, setMinWeight] = useState(DEMO_DEFAULTS.minWeight);
   const [edgeOpacity, setEdgeOpacity] = useState(DEMO_DEFAULTS.edgeOpacity);
+  const [edgeWidth, setEdgeWidth] = useState(shapeEdgePresentation(null).edgeWidth);
   const [edgesVisible, setEdgesVisible] = useState(DEMO_DEFAULTS.edgesVisible);
   const [edgeBudget, setEdgeBudget] = useState(DEMO_DEFAULTS.edgeBudget);
   const [edgeSampleBudget, setEdgeSampleBudget] = useState(DEMO_DEFAULTS.edgeSampleBudget);
@@ -149,6 +153,13 @@ export function App(): ReactElement {
 
   const setStatus = useCallback((text: string) => panelRef.current?.setStatus(text), []);
 
+  const applyEdgePresentation = useCallback((id: string | null) => {
+    const style = shapeEdgePresentation(id);
+    setEdgeOpacity(style.edgeOpacity);
+    setEdgeWidth(style.edgeWidth);
+    panelRef.current?.syncEdgeOpacity(style.edgeOpacity);
+  }, []);
+
   useEffect(() => {
     const meter = mountFpsMeter();
     return () => meter.dispose();
@@ -161,6 +172,7 @@ export function App(): ReactElement {
     setShapeId(null);
     setImported(null);
     setData(null);
+    applyEdgePresentation(null);
     setStatus(`generating ${next.label} graph…`);
     panelRef.current?.showLoader(`Generating ${next.label} edges...`);
   }
@@ -170,6 +182,7 @@ export function App(): ReactElement {
     if (!shape) return;
     setShapeId(id);
     setImported(null);
+    applyEdgePresentation(id);
     const label = PRESETS.find((p) => p.id === id)?.label ?? id;
     setStatus(`${label} · ${shape.positions.length / 3} nodes · ${shape.edgeIndices.length / 2} edges`);
   }
@@ -186,6 +199,7 @@ export function App(): ReactElement {
         edgeWeights: result.edgeWeights ?? null,
       });
       setShapeId(null);
+      applyEdgePresentation(null);
       setStatus(`${label} · ${result.nodeCount} nodes · ${result.edgeCount} edges`);
     } catch (error) {
       setStatus(`import failed: ${String(error)}`);
@@ -314,6 +328,7 @@ export function App(): ReactElement {
         fitGraph
         nodeSizeMultiplier={nodeMultiplier}
         edgeOpacity={edgesVisible ? edgeOpacity : 0}
+        edgeWidth={edgeWidth}
         maxVisibleLabels={labels ? labelBudget : 0}
         labelFont={labelFont}
         backgroundColor={DEMO_DEFAULTS.backgroundColor}

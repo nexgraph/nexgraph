@@ -9,6 +9,12 @@ import {
   torusKnotGraph,
   type FigureGraph,
 } from './figures';
+import { DEMO_DEFAULTS } from './defaults';
+import {
+  EXAMPLE_CONFIG,
+  exampleEdgeColors,
+  type ExampleEdgeColor,
+} from './exampleConfig';
 
 export type ShapeId = 'cube' | 'ring' | 'dna' | 'galaxy' | 'lorenz' | 'torus' | 'hubs';
 
@@ -61,4 +67,45 @@ export function shapeGraph(id: string): FigureGraph | null {
 
 export function shapeLabel(id: string): string {
   return SHAPES.find((shape) => shape.id === id)?.label ?? id;
+}
+
+/** Playground default stroke width, matching {@link Renderer} / EdgeRenderer. */
+export const DEFAULT_PLAYGROUND_EDGE_WIDTH = 2;
+
+/** Edge presentation applied when a prepared figure is loaded in the playground. */
+export interface ShapeEdgePresentation {
+  edgeOpacity: number;
+  edgeWidth: number;
+  edgeColor: ExampleEdgeColor | undefined;
+}
+
+/**
+ * Galaxy uses the same subtle stroke as the focused spiral-galaxy example.
+ * Other shapes, and a `null` id (presets / imports), keep playground defaults.
+ * The user can still change opacity afterwards with the Edge opacity slider.
+ */
+export function shapeEdgePresentation(
+  id: string | null | undefined,
+): ShapeEdgePresentation {
+  if (id === 'galaxy') {
+    const config = EXAMPLE_CONFIG.galaxy;
+    return {
+      edgeOpacity: config.edgeOpacity,
+      edgeWidth: config.edgeWidth ?? 1,
+      edgeColor: config.edgeColor,
+    };
+  }
+  return {
+    edgeOpacity: DEMO_DEFAULTS.edgeOpacity,
+    edgeWidth: DEFAULT_PLAYGROUND_EDGE_WIDTH,
+    edgeColor: undefined,
+  };
+}
+
+/** Packed edge colours for {@link shapeEdgePresentation}, or `undefined` for the store default. */
+export function shapeEdgeColors(
+  edgeCount: number,
+  id: string | null | undefined,
+): Uint8Array | undefined {
+  return exampleEdgeColors(edgeCount, shapeEdgePresentation(id).edgeColor);
 }

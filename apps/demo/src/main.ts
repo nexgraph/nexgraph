@@ -21,6 +21,8 @@ import {
   generateGraphAsync,
   mountFpsMeter,
   nodeSizeMultiplierFor,
+  shapeEdgeColors,
+  shapeEdgePresentation,
   shapeGraph,
   shapeLabel,
   triggerGraphJsonDownload,
@@ -379,6 +381,14 @@ function applyPhysicsChangeWhileIdle(): void {
 
 let panel!: SettingsPanel;
 
+/** Apply a shape's edge defaults (Galaxy is subtle; others use playground defaults). Slider stays editable. */
+function applyEdgePresentation(shapeId?: string | null): void {
+  const style = shapeEdgePresentation(shapeId);
+  renderer.edgeOpacity = style.edgeOpacity;
+  renderer.edgeWidth = style.edgeWidth;
+  panel.syncEdgeOpacity(style.edgeOpacity);
+}
+
 function applyPresetToUi(id: ForceLayoutPresetId): void {
   layoutPresetId = id;
   const pr = createForceConfigPreset(id);
@@ -464,6 +474,7 @@ async function loadPreset(preset: DatasetPreset): Promise<void> {
       graph.labels,
     );
     renderer.graph.setEdges(graph.edgeIndices);
+    applyEdgePresentation(null);
     renderer.fitToData();
 
     importedEdgeWeights = null;
@@ -513,6 +524,7 @@ async function loadFile(file: File): Promise<void> {
     applyGraphFilterMasks();
     captureDatasetInitialPositions();
     renderer.lod.resetProgressive();
+    applyEdgePresentation(null);
     renderer.fitToData();
     invalidateLayoutConvergenceState();
 
@@ -566,6 +578,7 @@ async function loadURL(url: string): Promise<void> {
     applyGraphFilterMasks();
     captureDatasetInitialPositions();
     renderer.lod.resetProgressive();
+    applyEdgePresentation(null);
     renderer.fitToData();
     invalidateLayoutConvergenceState();
 
@@ -604,7 +617,11 @@ function loadShape(id: ShapeId): void {
     (graph as { sizes?: Float32Array }).sizes,
     graph.labels.length ? graph.labels : undefined,
   );
-  renderer.graph.setEdges(graph.edgeIndices);
+  renderer.graph.setEdges(
+    graph.edgeIndices,
+    shapeEdgeColors(graph.edgeIndices.length / 2, id),
+  );
+  applyEdgePresentation(id);
   captureDatasetInitialPositions();
   refreshAutoNodeScale();
   renderer.fitToData();

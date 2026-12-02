@@ -308,6 +308,8 @@ export class SettingsPanel {
   private phyRecenterInput!: HTMLInputElement;
   private nodeSizeBiasSlider!: HTMLInputElement;
   private nodeSizeBiasVal!: HTMLSpanElement;
+  private edgeOpacitySlider!: HTMLInputElement;
+  private edgeOpacityVal!: HTMLSpanElement;
 
   constructor(
     parent: HTMLElement,
@@ -378,6 +380,15 @@ export class SettingsPanel {
     const v = Number.isFinite(bias) ? bias : 1;
     this.nodeSizeBiasSlider.value = String(v);
     this.nodeSizeBiasVal.textContent = `${v.toFixed(2)}×`;
+  }
+
+  /** Sync the Edge opacity slider (0–1) without firing {@link SettingsPanelCallbacks.onEdgeOpacityChange}. */
+  syncEdgeOpacity(opacity: number): void {
+    const pct = Math.round(
+      Math.min(1, Math.max(0, Number.isFinite(opacity) ? opacity : 0)) * 100,
+    );
+    this.edgeOpacitySlider.value = String(pct);
+    this.edgeOpacityVal.textContent = String(pct);
   }
 
   showLoader(text = 'Generating graph...'): void {
@@ -894,16 +905,18 @@ export class SettingsPanel {
       sec.appendChild(slider);
     }
 
-    this.sliderRowCount(
+    const edgeOpacityRow = this.sliderRowCount(
       sec,
       'Edge opacity',
       'Multiplies edge fragment alpha (0 = invisible lines).',
       0,
       100,
       DEMO_DEFAULTS.edgeOpacity * 100,
-      5,
+      1,
       (v) => this.callbacks.onEdgeOpacityChange(v / 100),
     );
+    this.edgeOpacitySlider = edgeOpacityRow.slider;
+    this.edgeOpacityVal = edgeOpacityRow.val;
   }
 
   private buildNodeSizeModeRow(sec: HTMLElement): void {
@@ -1104,7 +1117,7 @@ export class SettingsPanel {
     initial: number,
     step: number,
     onChange: (v: number) => void,
-  ): void {
+  ): { slider: HTMLInputElement; val: HTMLSpanElement } {
     const row = el('div', 'kx-row');
     const lbl = el('span', 'kx-label');
     lbl.textContent = label;
@@ -1129,6 +1142,7 @@ export class SettingsPanel {
       onChange(v);
     });
     parent.appendChild(slider);
+    return { slider, val };
   }
 
   private sliderRowMultiplier(
