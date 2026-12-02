@@ -1126,25 +1126,52 @@ function post(result: ForceResponse): void {
   (self as unknown as Worker).postMessage(result, [result.positions.buffer]);
 }
 
-function schedule(): void {
-  setTimeout(() => {
-    if (!active?.running) return;
-    active.tick();
-    if (active.running) schedule();
-  }, 0);
+/**
+ * Runs `ForceSimulation.tick` from one pending timer. `schedule()` is a no-op while a timer is
+ * already pending, so a repeated `start` can never stack two tick chains (which would double speed).
+ */
+export class TickScheduler {
+  private timer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(private readonly current: () => ForceSimulation | null) {}
+
+  get pending(): boolean {
+    return this.timer !== null;
+  }
+
+  schedule(): void {
+    if (this.timer !== null) return;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      const sim = this.current();
+      if (!sim?.running) return;
+      sim.tick();
+      if (sim.running) this.schedule();
+    }, 0);
+  }
+
+  cancel(): void {
+    if (this.timer === null) return;
+    clearTimeout(this.timer);
+    this.timer = null;
+  }
 }
+
+const scheduler = new TickScheduler(() => active);
 
 if (typeof self !== 'undefined' && typeof (self as unknown as Worker).postMessage === 'function') {
   self.onmessage = (e: MessageEvent<ForceRequest>) => {
     const msg = e.data;
     switch (msg.type) {
       case 'start':
+        scheduler.cancel();
         active = new ForceSimulation(msg, post);
         active.tick();
-        if (active.running) schedule();
+        if (active.running) scheduler.schedule();
         break;
       case 'stop':
         if (active) active.stop();
+        scheduler.cancel();
         break;
       case 'config':
         active?.configure(msg.config);

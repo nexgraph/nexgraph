@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   FORCE_LAYOUT_DEFAULTS,
   ForceSimulation,
+  TickScheduler,
   type ForceStartMsg,
 } from './ForceWorker';
 
@@ -191,5 +192,58 @@ describe('ForceSimulation', () => {
       extent = Math.max(extent, max - min);
     }
     expect(extent).toBeLessThanOrEqual(90 + 1e-3);
+  });
+});
+
+describe('TickScheduler', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('does not stack tick chains when scheduled repeatedly', () => {
+    vi.useFakeTimers();
+    const sim = new ForceSimulation(
+      { ...makeStart(), config: { ...config, maxIterations: 1000, alphaMin: 0 } },
+      () => {},
+    );
+    const tick = vi.spyOn(sim, 'tick');
+    const scheduler = new TickScheduler(() => sim);
+
+    scheduler.schedule();
+    scheduler.schedule();
+    scheduler.schedule();
+    vi.advanceTimersToNextTimer();
+
+    expect(tick).toHaveBeenCalledTimes(1);
+    expect(scheduler.pending).toBe(true);
+    vi.advanceTimersToNextTimer();
+    expect(tick).toHaveBeenCalledTimes(2);
+    scheduler.cancel();
+  });
+
+  it('stops ticking after cancel', () => {
+    vi.useFakeTimers();
+    const sim = new ForceSimulation(makeStart(), () => {});
+    const tick = vi.spyOn(sim, 'tick');
+    const scheduler = new TickScheduler(() => sim);
+
+    scheduler.schedule();
+    scheduler.cancel();
+    vi.runAllTimers();
+
+    expect(tick).not.toHaveBeenCalled();
+    expect(scheduler.pending).toBe(false);
+  });
+
+  it('ends the chain once the simulation stops running', () => {
+    vi.useFakeTimers();
+    const sim = new ForceSimulation(makeStart(), () => {});
+    const scheduler = new TickScheduler(() => sim);
+
+    scheduler.schedule();
+    vi.runAllTimers();
+
+    expect(sim.running).toBe(false);
+    expect(scheduler.pending).toBe(false);
   });
 });
