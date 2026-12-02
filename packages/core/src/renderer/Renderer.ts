@@ -171,8 +171,12 @@ export class Renderer {
   edgeOpacity: number;
 
   /**
-   * Global multiplier on node billboard alpha after lighting (multiplies the attribute alpha from {@link GraphStore.colors}, then edge falloff in the fragment shader).
+   * Global multiplier on node billboard alpha after lighting (multiplies the attribute alpha from {@link GraphStore.colors}, then the ~1 px screen-space AA coverage).
    * Does not change stored colors.
+   *
+   * When below 1 the disc is translucent in the colour buffer but still writes depth for coverage
+   * ≥ 0.5, so edges drawn later (and later nodes) stay occluded by the sphere. Previously drawn
+   * nodes may show through the translucent disc.
    */
   nodeOpacity: number;
 

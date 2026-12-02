@@ -75,11 +75,17 @@ flat in float v_highlight;
 out vec4 fragColor;
 
 void main() {
-  float r2 = dot(v_uv, v_uv);
-  if (r2 > 0.25) discard;
+  // Quad UVs span [-0.5, 0.5]; the solid disc (and picking sphere) has radius 0.5.
+  float dist = length(v_uv);
+  // ~1 px screen-space AA, independent of node size. WebGL2 fragment shaders have fwidth.
+  float aa = max(fwidth(dist), 1e-6);
+  float edge = smoothstep(0.5 + aa * 0.5, 0.5 - aa * 0.5, dist);
+  // Drop the outer half of the AA band so translucent pixels do not write depth
+  // and hide edges drawn later. The 50% contour stays on the geometric / pick radius.
+  if (edge < 0.5) discard;
 
-  float r = sqrt(r2) * 2.0;
-  float nz = sqrt(1.0 - r * r);
+  float r = min(dist * 2.0, 1.0);
+  float nz = sqrt(max(1.0 - r * r, 0.0));
 
   vec3 normal = vec3(v_uv * 2.0, nz);
   vec3 light = normalize(vec3(0.3, 0.8, 0.6));
@@ -90,7 +96,6 @@ void main() {
   vec3 color = v_color.rgb * (ambient + diffuse * 0.65) + rim * 0.04;
   color = mix(color, vec3(1.0), v_highlight * 0.45);
 
-  float edge = 1.0 - smoothstep(0.44, 0.5, sqrt(r2));
   fragColor = vec4(color, v_color.a * edge * u_nodeOpacity);
 }`;
 
