@@ -2,7 +2,11 @@ import { Camera } from './Camera';
 import { DebugOverlay } from './DebugOverlay';
 import { EdgeRenderer } from './EdgeRenderer';
 import { FrustumCuller } from './FrustumCuller';
-import { LabelRenderer, LABEL_MAX_NODES_PER_BUILD } from './LabelRenderer';
+import {
+  LabelRenderer,
+  LABEL_MAX_NODES_PER_BUILD,
+  DEFAULT_LABEL_OUTLINE_WIDTH,
+} from './LabelRenderer';
 import { NodeRenderer } from './NodeRenderer';
 import { OrbitControls } from './OrbitControls';
 import { RenderLoop } from './RenderLoop';
@@ -120,6 +124,15 @@ export interface RendererOptions {
    * Change it later with {@link Renderer.setLabelFont}.
    */
   labelFont?: LabelFontOptions;
+  /**
+   * Label outline (halo) color, RGBA 0–1. Alpha 0 turns the outline off.
+   * @defaultValue `[0, 0, 0, 0.85]`
+   */
+  labelOutlineColor?: [number, number, number, number];
+  /**
+   * Label outline thickness in SDF units (0 = none, up to 0.45). @defaultValue 0.15
+   */
+  labelOutlineWidth?: number;
 }
 
 /**
@@ -171,6 +184,11 @@ export class Renderer {
    */
   maxVisibleLabels: number;
 
+  /** Label outline color (RGBA, 0–1); alpha 0 disables the outline. Takes effect next frame. */
+  labelOutlineColor: [number, number, number, number];
+
+  /** Label outline thickness in SDF units (0–0.45). Takes effect next frame. */
+  labelOutlineWidth: number;
   /**
    * Global multiplier on edge fragment alpha ({@link EdgeRenderer.edgeAlpha}), after per-edge attribute alpha from {@link GraphStore.edgeColors}.
    * Does not change stored edge colors.
@@ -244,6 +262,8 @@ export class Renderer {
     this.maxVisibleLabels = clampVisibleLabelCount(
       options.maxVisibleLabels ?? MAX_VISIBLE_LABELS_UNLIMITED,
     );
+    this.labelOutlineColor = options.labelOutlineColor ?? [0, 0, 0, 0.85];
+    this.labelOutlineWidth = options.labelOutlineWidth ?? DEFAULT_LABEL_OUTLINE_WIDTH;
     this.edgeOpacity = clampEdgeOpacity(options.edgeOpacity ?? 1);
     this.nodeOpacity = clampNodeOpacity(options.nodeOpacity ?? 1);
     this.selectionHighlight = options.selectionHighlight !== false;
@@ -653,6 +673,8 @@ export class Renderer {
       }
       this.labelRenderer.labelGlyphScale = labelNodeMul;
       this.labelRenderer.discBillboardScale = nodeMul;
+      this.labelRenderer.outlineColor = this.labelOutlineColor;
+      this.labelRenderer.outlineWidth = this.labelOutlineWidth;
       this.labelRenderer.draw(
         this.camera,
         this.height,

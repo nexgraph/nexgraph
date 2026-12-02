@@ -67,19 +67,29 @@ in vec2 v_uv;
 
 uniform sampler2D u_atlas;
 uniform vec4      u_color;
+uniform vec4      u_outlineColor;
+uniform float     u_outlineWidth; // SDF units: the outline reaches this far outside the glyph edge
+uniform int       u_pass;         // 0 = outline, 1 = fill
 
 out vec4 fragColor;
 
 void main() {
   float dist = texture(u_atlas, v_uv).r;
 
-  float edge = 0.5;
-  float delta = fwidth(dist) * 1.2;
-  float alpha = smoothstep(edge - delta, edge + delta, dist);
+  // fwidth(dist) is the SDF change per screen pixel, so the smoothing band stays
+  // ~1.5 px wide at any zoom (sharp when large, still anti-aliased when small).
+  float delta = max(fwidth(dist) * 0.75, 1e-4);
 
-  if (alpha < 0.01) discard;
-
-  fragColor = vec4(u_color.rgb, u_color.a * alpha);
+  if (u_pass == 0) {
+    float edge = 0.5 - u_outlineWidth;
+    float a = smoothstep(edge - delta, edge + delta, dist) * u_outlineColor.a;
+    if (a < 0.01) discard;
+    fragColor = vec4(u_outlineColor.rgb, a);
+  } else {
+    float a = smoothstep(0.5 - delta, 0.5 + delta, dist);
+    if (a < 0.01) discard;
+    fragColor = vec4(u_color.rgb, u_color.a * a);
+  }
 }`;
 
 // ── Constants ──────────────────────────────────────────────────────
@@ -89,6 +99,9 @@ const UNIFORM_NAMES = [
   'u_proj',
   'u_atlas',
   'u_color',
+  'u_outlineColor',
+  'u_outlineWidth',
+  'u_pass',
   'u_labelScale',
   'u_lineHeightEm',
   'u_labelGlyphScale',
@@ -100,6 +113,11 @@ const UNIFORM_NAMES = [
 const QUAD_VERTS = new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]);
 
 export const MAX_CHARS = 500_000;
+
+/** Default label outline thickness, in SDF units (see {@link LabelRenderer.outlineWidth}). */
+export const DEFAULT_LABEL_OUTLINE_WIDTH = 0.15;
+/** Largest useful outline; beyond this the atlas border has no distance data left. */
+export const MAX_LABEL_OUTLINE_WIDTH = 0.45;
 
 /** Max nodes whose labels fit one {@link LabelRenderer.buildLabels} pass (`MAX_CHARS / 20` glyph budget). */
 export const LABEL_MAX_NODES_PER_BUILD = (MAX_CHARS / 20) | 0;
@@ -294,6 +312,19 @@ export class LabelRenderer {
   color: [number, number, number, number] = [1, 1, 1, 1];
 
   /**
+   * Outline (halo) color (RGBA, 0–1), drawn under the text from the same SDF at a lower
+   * threshold. Keeps labels readable on both dark and bright parts of the graph.
+   * Alpha 0 disables the outline pass.
+   */
+  outlineColor: [number, number, number, number] = [0, 0, 0, 0.85];
+
+  /**
+   * Outline thickness in SDF units: 0 = none, 0.15 ≈ 0.045 em, max {@link MAX_LABEL_OUTLINE_WIDTH}
+   * (the atlas border holds 0.5 SDF units of falloff).
+   */
+  outlineWidth = DEFAULT_LABEL_OUTLINE_WIDTH;
+
+  /**
    * Passed as `u_labelGlyphScale`; boosted vs discs when auto-fit divides by typical radius.
    */
   labelGlyphScale = 1;
@@ -421,8 +452,15 @@ export class LabelRenderer {
 
     const gl = this.gl;
 
+    // Straight-alpha colour blend with a separate alpha equation, so the canvas alpha
+    // channel stays correct for transparent / premultiplied canvases.
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.blendFuncSeparate(
+      gl.SRC_ALPHA,
+      gl.ONE_MINUS_SRC_ALPHA,
+      gl.ONE,
+      gl.ONE_MINUS_SRC_ALPHA,
+    );
 
     // Respect depth from nodes/edges so labels behind nearer geometry stay hidden.
     gl.enable(gl.DEPTH_TEST);
@@ -450,7 +488,27 @@ export class LabelRenderer {
     gl.bindTexture(gl.TEXTURE_2D, this.atlas.texture);
     gl.uniform1i(this.uniforms.u_atlas, 0);
 
+    const outlineWidth = Math.min(
+      MAX_LABEL_OUTLINE_WIDTH,
+      Math.max(0, Number.isFinite(this.outlineWidth) ? this.outlineWidth : 0),
+    );
+    const drawOutline = outlineWidth > 0 && this.outlineColor[3] > 0;
+    gl.uniform4f(
+      this.uniforms.u_outlineColor,
+      this.outlineColor[0],
+      this.outlineColor[1],
+      this.outlineColor[2],
+      this.outlineColor[3],
+    );
+    gl.uniform1f(this.uniforms.u_outlineWidth, outlineWidth);
+
     gl.bindVertexArray(this.vao);
+    // Outline for every glyph first, then all fills, so a neighbour's outline never covers a letter.
+    if (drawOutline) {
+      gl.uniform1i(this.uniforms.u_pass, 0);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.charCount);
+    }
+    gl.uniform1i(this.uniforms.u_pass, 1);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.charCount);
     gl.bindVertexArray(null);
 

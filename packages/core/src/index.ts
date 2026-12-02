@@ -112,6 +112,10 @@ export {
   DEFAULT_LABEL_FONT_WEIGHT,
 } from './renderer/labelFont';
 export type { LabelFontOptions } from './renderer/labelFont';
+export {
+  DEFAULT_LABEL_OUTLINE_WIDTH,
+  MAX_LABEL_OUTLINE_WIDTH,
+} from './renderer/LabelRenderer';
 export type { SdfAtlasData, GlyphMetrics } from './renderer/SdfAtlas';
 export { FrustumCuller } from './renderer/FrustumCuller';
 export { ChunkIndex } from './graph/ChunkIndex';
