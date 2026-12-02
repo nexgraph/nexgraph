@@ -2,6 +2,7 @@ export * from './exampleConfig';
 export * from './bloomGraph';
 export * from './stressGraph';
 export * from './fpsMeter';
+export * from './projectLinks';
 export * from './nodeScale';
 export * from './defaults';
 export * from './presets';

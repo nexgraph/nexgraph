@@ -9,6 +9,7 @@ import type {
   Renderer,
 } from '@nexgraph/core';
 import { DEMO_DEFAULTS } from './defaults';
+import { projectLinksElement, projectLinksFlavorFromPath } from './projectLinks';
 import { SHAPES, type ShapeId } from './shapes';
 import {
   CUSTOM_LABEL_FONT_WEIGHTS,
@@ -48,12 +49,14 @@ const PANEL_CSS = `
   scrollbar-width: thin;
   scrollbar-color: #31515b transparent;
 }
-.kx-panel::before {
-  content: 'NEXGRAPH / CONTROL';
+.kx-panel-head {
   position: sticky; top: 0; z-index: 2;
-  display: block; padding: 11px 14px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px 8px 14px;
   background: linear-gradient(150deg, rgba(15,27,34,.98), rgba(8,15,20,.98));
   border-bottom: 1px solid var(--kx-line);
+}
+.kx-panel-head-title {
   color: var(--kx-cyan);
   font: 10px var(--kx-mono);
   letter-spacing: .12em;
@@ -327,6 +330,15 @@ export class SettingsPanel {
     this.element = document.createElement('div');
     this.element.className = 'kx-panel';
     parent.appendChild(this.element);
+
+    const head = document.createElement('div');
+    head.className = 'kx-panel-head';
+    const title = document.createElement('span');
+    title.className = 'kx-panel-head-title';
+    title.textContent = 'Nexgraph / Control';
+    head.appendChild(title);
+    head.appendChild(projectLinksElement(projectLinksFlavorFromPath(), 'header'));
+    this.element.appendChild(head);
 
     // Fullscreen loading overlay
     this.loaderEl = document.createElement('div');

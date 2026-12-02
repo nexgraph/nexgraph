@@ -1,5 +1,7 @@
 /** Compact FPS counter with the WebGL-reported GPU name. */
 
+import { mountProjectLinksOnExampleHeader } from './projectLinks';
+
 const CSS_ID = 'ng-fps-meter-css';
 
 const CSS = `
@@ -86,6 +88,8 @@ function ensureCss(): void {
 
 /** Mount one FPS badge into `parent` (defaults to `document.body`). */
 export function mountFpsMeter(parent: HTMLElement = document.body): FpsMeterHandle {
+  mountProjectLinksOnExampleHeader();
+
   ensureCss();
 
   const root = document.createElement('div');
