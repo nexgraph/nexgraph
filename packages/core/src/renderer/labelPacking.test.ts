@@ -17,6 +17,8 @@ const glyph = (char: string, x: number, advance: number): GlyphMetrics => ({
 const atlas = {
   width: 100,
   height: 50,
+  fontSize: 10,
+  padding: 1,
   glyphs: new Map([
     [65, glyph('A', 4, 0.5)],
     [66, glyph('B', 20, 0.25)],
@@ -25,6 +27,20 @@ const atlas = {
 };
 
 describe('packLabelInstances', () => {
+  it('sizes each quad from its atlas cell so glyphs keep their proportions', () => {
+    const { data } = packLabelInstances(
+      atlas,
+      new Float32Array([0, 0, 0]),
+      new Float32Array([1]),
+      ['A'],
+      new Uint32Array([0]),
+    );
+    // cell 12px wide / 10px font = 1.2em, independent of the advance (0.5em).
+    expect(data[9]).toBeCloseTo(1.2, 5);
+    // pen starts one padding (1px = 0.1em) before the glyph origin: -0.25 - 0.1.
+    expect(data[7]).toBeCloseTo(-0.35, 5);
+  });
+
   it('packs one 11-float instance per glyph', () => {
     const positions = new Float32Array([1, 2, 3]);
     const sizes = new Float32Array([2]);
@@ -45,12 +61,12 @@ describe('packLabelInstances', () => {
         new Float32Array([
           1, 2, 3,
           4 / 100, 10 / 50, 12 / 100, 14 / 50,
-          -0.375, 0.38,
-          0.5, 2,
+          -0.475, 0.38,
+          1.2, 2,
           1, 2, 3,
           20 / 100, 10 / 50, 12 / 100, 14 / 50,
-          0.125, 0.38,
-          0.25, 2,
+          0.025, 0.38,
+          1.2, 2,
         ]),
       ),
     );

@@ -9,7 +9,7 @@ layout(location = 0) in vec2  a_quad;       // unit quad corner (0,0)–(1,1)
 layout(location = 1) in vec3  a_anchor;    // world-space node center
 layout(location = 2) in vec4  a_uvRect;    // glyph UV: x, y, w, h (normalized)
 layout(location = 3) in vec2  a_pen;       // glyph origin: x = cursor (em), y = baseline lift (em)
-layout(location = 4) in float a_advance;   // glyph width in em (matches spacing)
+layout(location = 4) in float a_quadW;     // glyph quad width in em (cell width, padding included)
 layout(location = 5) in float a_nodeRadius; // raw store radius
 
 uniform mat4  u_view;
@@ -26,7 +26,7 @@ out vec2 v_uv;
 void main() {
   float gMul = clamp(max(u_labelGlyphScale, 1e-6), 0.05, 2500.0);
   float s = u_labelScale * gMul;
-  vec2 local = a_pen + a_quad * vec2(a_advance, u_lineHeightEm);
+  vec2 local = a_pen + a_quad * vec2(a_quadW, u_lineHeightEm);
   vec2 offset = local * s;
 
   mat3 R = mat3(u_view);
@@ -190,7 +190,7 @@ export function selectLabelIndices(
 /** Fallback when sizes buffer is shorter than node index (aligned with {@link GraphStore} default radius). */
 const FALLBACK_NODE_RADIUS = 1;
 
-/** anchor(3) + uvRect(4) + pen(2) + advance(1) + nodeRadius(1) = 11 floats */
+/** anchor(3) + uvRect(4) + pen(2) + quadWidthEm(1) + nodeRadius(1) = 11 floats */
 const FLOATS_PER_CHAR = 11;
 const BYTES_PER_CHAR = FLOATS_PER_CHAR * 4;
 
@@ -205,7 +205,7 @@ export interface PackedLabels {
  * without a WebGL context; the renderer uploads the returned buffer verbatim.
  */
 export function packLabelInstances(
-  atlas: Pick<SdfAtlasData, 'width' | 'height' | 'glyphs'>,
+  atlas: Pick<SdfAtlasData, 'width' | 'height' | 'glyphs' | 'fontSize' | 'padding'>,
   positions: Float32Array,
   sizes: Float32Array,
   labels: string[],
@@ -225,6 +225,7 @@ export function packLabelInstances(
     target && target.length >= required ? target : new Float32Array(required);
   let offset = 0;
   const penY = 0.38;
+  const padEm = atlas.padding / atlas.fontSize;
   const nodeR = (idx: number): number =>
     idx < sizes.length ? sizes[idx]! : FALLBACK_NODE_RADIUS;
 
@@ -253,9 +254,10 @@ export function packLabelInstances(
       data[o + 4] = g.y / atlas.height;
       data[o + 5] = g.w / atlas.width;
       data[o + 6] = g.h / atlas.height;
-      data[o + 7] = cursorX;
+      // The cell carries padding of empty SDF border on each side, so the quad starts that far before the pen.
+      data[o + 7] = cursorX - padEm;
       data[o + 8] = penY;
-      data[o + 9] = g.advance;
+      data[o + 9] = g.w / atlas.fontSize;
       data[o + 10] = nr;
       cursorX += g.advance;
       offset++;
@@ -285,8 +287,8 @@ export class LabelRenderer {
    */
   labelScale = 0.52;
 
-  /** Vertical extent per glyph in em (matches atlas cell ~ FONT_SIZE + padding). */
-  labelLineHeightEm = 1.22;
+  /** Vertical extent per glyph quad in em; taken from the atlas cell height (padding included). */
+  labelLineHeightEm: number;
 
   /** Label text color (RGBA, 0–1). */
   color: [number, number, number, number] = [1, 1, 1, 1];
@@ -311,6 +313,7 @@ export class LabelRenderer {
     private readonly gl: WebGL2RenderingContext,
     private readonly atlas: SdfAtlasData,
   ) {
+    this.labelLineHeightEm = atlas.lineHeight;
     this.program = linkProgram(gl, VERT, FRAG);
     this.uniforms = getUniformLocations(gl, this.program, UNIFORM_NAMES);
 
