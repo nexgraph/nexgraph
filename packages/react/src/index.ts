@@ -23,4 +23,15 @@ export type {
   GraphJsonNode,
   GraphJsonEdge,
   BackgroundColor,
+  LabelFontOptions,
+  NodeDragMode,
+  RendererOptions,
+} from '@nexgraph/core';
+export {
+  DEFAULT_EDGE_WIDTH,
+  MAX_EDGE_WIDTH,
+  DEFAULT_LABEL_FONT_FAMILY,
+  DEFAULT_LABEL_FONT_WEIGHT,
+  DEFAULT_LABEL_OUTLINE_WIDTH,
+  MAX_LABEL_OUTLINE_WIDTH,
 } from '@nexgraph/core';
