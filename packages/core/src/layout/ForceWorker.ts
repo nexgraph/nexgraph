@@ -6,7 +6,7 @@
  *
  * **Extended parameters** (`forceScaleMode`, `linkAttractionMode`, `integrationMode`, …) live on
  * {@link ForceConfig}. Edge weights: `edgeWeights` buffer + {@link ForceConfig.edgeWeightInfluence}
- * (see `docs/GUIDELINES.md` — force layout). **`linkAttractionMode`** selects spring math inside one
+ * (see `edgeWeightFactors.ts`). **`linkAttractionMode`** selects spring math inside one
  * shared link loop (legacy **`nexgraph_custom`** remains for stability preset).
  */
 

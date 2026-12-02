@@ -243,7 +243,7 @@ export interface SettingsPanelCallbacks {
   /** Global edge line opacity (`Renderer.edgeOpacity`, 0–1). */
   onEdgeOpacityChange: (opacity: number) => void;
 
-  /** Barnes–Hut / weighted-edge knobs (see docs/GUIDELINES.md, docs/TODO.md). */
+  /** Barnes–Hut / weighted-edge knobs (see {@link ForceConfig}). */
   onForceLayoutPresetChange: (presetId: ForceLayoutPresetId) => void;
   onForceLayoutAdvancedChange: (
     patch: Partial<

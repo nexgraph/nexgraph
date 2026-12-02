@@ -3,7 +3,7 @@
  * Used by {@link ./ForceWorker.ts}; kept separate so tests avoid loading the worker bootstrap.
  */
 
-/** β in strength ∝ w^β and target length ∝ w^{-β}. Default √w — see docs/TODO.md (force layout open questions). */
+/** β in strength ∝ w^β and target length ∝ w^{-β}. Default √w (a middle ground between no weight effect and linear weighting). */
 export const EDGE_WEIGHT_EXPONENT = 0.5;
 
 export type EdgeWeightInfluenceArg =
