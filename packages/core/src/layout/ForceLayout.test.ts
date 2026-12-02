@@ -59,3 +59,70 @@ describe('ForceLayout.setPinned', () => {
     }
   });
 });
+
+describe('ForceLayout in-flight tick reconciliation', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const tick = (worker: FakeWorker, positions: number[], pinAck: number): void => {
+    worker.onmessage?.({
+      data: {
+        type: 'tick',
+        positions: Float32Array.from(positions),
+        energy: 1,
+        iteration: 1,
+        pinAck,
+      },
+    } as MessageEvent);
+  };
+
+  it('patches a dragged node into ticks the worker computed before it saw the pin', () => {
+    const { layout, worker } = startLayout();
+    const seen: Float32Array[] = [];
+    layout.onTick = (p) => seen.push(p);
+
+    layout.setPinned([1], true, [9, 8, 7]);
+    tick(worker, [0, 0, 0, 1, 0, 0], 0);
+
+    expect(Array.from(seen[0]!)).toEqual([0, 0, 0, 9, 8, 7]);
+  });
+
+  it('stops patching once the worker acknowledges the pin', () => {
+    const { layout, worker } = startLayout();
+    const seen: Float32Array[] = [];
+    layout.onTick = (p) => seen.push(p);
+
+    layout.setPinned([1], true, [9, 8, 7]);
+    tick(worker, [0, 0, 0, 1, 0, 0], 0);
+    tick(worker, [0, 0, 0, 9, 8, 7], 1);
+    tick(worker, [0, 0, 0, 5, 5, 5], 1);
+
+    expect(Array.from(seen[1]!)).toEqual([0, 0, 0, 9, 8, 7]);
+    expect(Array.from(seen[2]!)).toEqual([0, 0, 0, 5, 5, 5]);
+  });
+
+  it('keeps only the newest unacknowledged position per node', () => {
+    const { layout, worker } = startLayout();
+    const seen: Float32Array[] = [];
+    layout.onTick = (p) => seen.push(p);
+
+    layout.setPinned([1], true, [1, 1, 1]);
+    layout.setPinned([1], true, [2, 2, 2]);
+    tick(worker, [0, 0, 0, 0, 0, 0], 1);
+
+    expect(Array.from(seen[0]!)).toEqual([0, 0, 0, 2, 2, 2]);
+  });
+
+  it('forgets unacknowledged moves when the layout restarts', () => {
+    const { layout } = startLayout();
+    layout.setPinned([1], true, [9, 8, 7]);
+    layout.start(Float32Array.from([0, 0, 0, 1, 0, 0]), Uint32Array.from([0, 1]), 2, 1);
+    const worker = FakeWorker.instances.at(-1)!;
+    const seen: Float32Array[] = [];
+    layout.onTick = (p) => seen.push(p);
+    tick(worker, [0, 0, 0, 1, 0, 0], 0);
+
+    expect(Array.from(seen[0]!)).toEqual([0, 0, 0, 1, 0, 0]);
+  });
+});

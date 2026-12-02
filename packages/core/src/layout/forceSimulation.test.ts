@@ -105,6 +105,17 @@ describe('ForceSimulation', () => {
     expect(Array.from(sim.positions.slice(3, 6))).not.toEqual([10, 0, 0]);
   });
 
+  it('acknowledges the latest pin sequence number in every result', () => {
+    const emitted: number[] = [];
+    const sim = new ForceSimulation(makeStart(), (r) => emitted.push(r.pinAck));
+    sim.tick();
+    sim.setPinned([1], true, [20, 0, 0], 3);
+    sim.setPinned([1], true, [21, 0, 0], 2);
+    sim.tick();
+
+    expect(emitted).toEqual([0, 3]);
+  });
+
   it('recenters the centroid on finish when nothing is pinned', () => {
     const start: ForceStartMsg = {
       ...makeStart(),

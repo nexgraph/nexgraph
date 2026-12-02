@@ -142,6 +142,8 @@ export interface ForcePinMsg {
   type: 'pin';
   indices: Uint32Array;
   pinned: boolean;
+  /** Sequence number echoed back as {@link ForceTickResult.pinAck} once the worker has applied this message. */
+  seq?: number;
   /**
    * Optional world positions (x, y, z per entry of `indices`) the worker adopts before pinning,
    * so a dragged node is held where the user put it instead of snapping back on the next tick.
@@ -156,12 +158,16 @@ export interface ForceTickResult {
   positions: Float32Array;
   energy: number;
   iteration: number;
+  /** Highest pin `seq` applied when this tick was produced; lets the host patch positions of nodes it moved since. */
+  pinAck: number;
 }
 
 export interface ForceStabilizedResult {
   type: 'stabilized';
   positions: Float32Array;
   iteration: number;
+  /** See {@link ForceTickResult.pinAck}. */
+  pinAck: number;
 }
 
 export type ForceResponse = ForceTickResult | ForceStabilizedResult;
@@ -685,6 +691,7 @@ export class ForceSimulation {
   private extentBudget = Infinity;
   private energyValue = 0;
   private pinnedIndices = new Set<number>();
+  private lastPinSeq = 0;
 
   constructor(
     msg: ForceStartMsg,
@@ -702,7 +709,9 @@ export class ForceSimulation {
     indices: ArrayLike<number>,
     pinned: boolean,
     positions?: ArrayLike<number>,
+    seq?: number,
   ): void {
+    if (seq !== undefined && seq > this.lastPinSeq) this.lastPinSeq = seq;
     for (let i = 0; i < indices.length; i++) {
       const idx = indices[i]!;
       if (!Number.isInteger(idx) || idx < 0 || idx >= this.nodeCount) continue;
@@ -982,6 +991,7 @@ export class ForceSimulation {
       type: 'stabilized',
       positions: positionsCopy,
       iteration: 0,
+      pinAck: this.lastPinSeq,
     };
     this.emit(done);
     return;
@@ -1083,6 +1093,7 @@ export class ForceSimulation {
       type: 'stabilized',
       positions: positionsCopy,
       iteration: this.iterationCount,
+      pinAck: this.lastPinSeq,
     };
     this.emit(done);
     return;
@@ -1094,6 +1105,7 @@ export class ForceSimulation {
     positions: positionsCopy,
     energy: this.energyValue,
     iteration: this.iterationCount,
+    pinAck: this.lastPinSeq,
   };
   this.emit(msg);
   }
@@ -1195,7 +1207,7 @@ if (typeof self !== 'undefined' && typeof (self as unknown as Worker).postMessag
         active?.configure(msg.config);
         break;
       case 'pin':
-        active?.setPinned(msg.indices, msg.pinned, msg.positions);
+        active?.setPinned(msg.indices, msg.pinned, msg.positions, msg.seq);
         break;
     }
   };

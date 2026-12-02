@@ -31,6 +31,12 @@ function clampEdgeLengthMultiplier(x: number): number {
  */
 export class ForceLayout {
   private worker: Worker | null = null;
+  private pinSeq = 0;
+  /**
+   * Positions the host moved (dragging) that the worker has not acknowledged yet, by node index.
+   * Ticks already in flight were computed without them, so they are patched back in before delivery.
+   */
+  private readonly unacked = new Map<number, { seq: number; xyz: [number, number, number] }>();
 
   /**
    * Scales {@link ForceConfig.linkDistance} (target edge length in layout space).
@@ -75,8 +81,12 @@ export class ForceLayout {
       type: 'module',
     });
 
+    this.pinSeq = 0;
+    this.unacked.clear();
+
     this.worker.onmessage = (e: MessageEvent<ForceResponse>) => {
       const msg = e.data;
+      this.patchUnacked(msg);
       if (msg.type === 'tick') {
         this.onTick?.(msg.positions, msg.energy, msg.iteration);
       } else if (msg.type === 'stabilized') {
@@ -139,15 +149,42 @@ export class ForceLayout {
     pinned: boolean,
     positions?: ArrayLike<number>,
   ): void {
+    const seq = ++this.pinSeq;
     const msg: ForcePinMsg = {
       type: 'pin',
       indices: Uint32Array.from(indices),
       pinned,
+      seq,
     };
     if (positions && positions.length >= indices.length * 3) {
       msg.positions = Float32Array.from(positions);
+      if (this.worker) {
+        for (let i = 0; i < msg.indices.length; i++) {
+          this.unacked.set(msg.indices[i]!, {
+            seq,
+            xyz: [msg.positions[i * 3]!, msg.positions[i * 3 + 1]!, msg.positions[i * 3 + 2]!],
+          });
+        }
+      }
     }
     this.worker?.postMessage(msg);
+  }
+
+  /** Drop acknowledged moves, then overwrite the rest into `msg.positions` so a stale tick cannot snap nodes back. */
+  private patchUnacked(msg: ForceResponse): void {
+    if (this.unacked.size === 0) return;
+    const ack = msg.pinAck;
+    for (const [idx, held] of this.unacked) {
+      if (held.seq <= ack) {
+        this.unacked.delete(idx);
+        continue;
+      }
+      const o = idx * 3;
+      if (o + 2 >= msg.positions.length) continue;
+      msg.positions[o] = held.xyz[0];
+      msg.positions[o + 1] = held.xyz[1];
+      msg.positions[o + 2] = held.xyz[2];
+    }
   }
 
   /** Convenience wrapper for pinning a single node. */
@@ -167,6 +204,7 @@ export class ForceLayout {
       this.worker.terminate();
       this.worker = null;
     }
+    this.unacked.clear();
     this.running = false;
   }
 
