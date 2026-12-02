@@ -81,9 +81,24 @@ export function resolveLabelFont(font?: LabelFontOptions): ResolvedLabelFont {
 
 // ── Loading ────────────────────────────────────────────────────────
 
-/** Keys of faces already added to `document.fonts` by this module. */
-const registered = new Set<string>();
+/**
+ * Faces this module added to `document.fonts`, by load key. Entries are only trusted while the
+ * face is still in the set, so a page that clears or replaces its fonts (HMR, tests) is reloaded.
+ */
+const registered = new Map<string, FontFace>();
 const pending = new Map<string, Promise<boolean>>();
+/** Face that currently owns a URL-backed `family|weight` slot (one face per slot at a time). */
+const urlSlots = new Map<string, { key: string; face: FontFace }>();
+/** Load key most recently requested for each URL slot; a load that finishes after being replaced is dropped. */
+const slotWanted = new Map<string, string>();
+
+function isRegistered(key: string): boolean {
+  const face = registered.get(key);
+  if (!face) return false;
+  if (document.fonts.has(face)) return true;
+  registered.delete(key);
+  return false;
+}
 
 function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
   const bin = atob(b64);
@@ -92,15 +107,31 @@ function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-async function addFace(key: string, make: () => Promise<FontFace>): Promise<boolean> {
+async function addFace(
+  key: string,
+  make: () => Promise<FontFace>,
+  slot?: string,
+): Promise<boolean> {
   let job = pending.get(key);
   if (!job) {
     job = (async () => {
       try {
         const face = await make();
         await face.load();
+        // A newer request for the same family and weight (another URL) won while this one downloaded.
+        if (slot !== undefined && slotWanted.get(slot) !== key) return false;
+        if (slot !== undefined) {
+          // Two faces with identical family/weight descriptors would leave the browser picking
+          // the first one, so the previous URL's face is removed before the new one is added.
+          const previous = urlSlots.get(slot);
+          if (previous && previous.key !== key) {
+            document.fonts.delete(previous.face);
+            registered.delete(previous.key);
+          }
+          urlSlots.set(slot, { key, face });
+        }
         document.fonts.add(face);
-        registered.add(key);
+        registered.set(key, face);
         return true;
       } catch (err) {
         console.warn('[nexgraph] label font failed to load; using the fallback font.', err);
@@ -121,6 +152,9 @@ async function addFace(key: string, make: () => Promise<FontFace>): Promise<bool
  * an atlas rasterised earlier used a fallback and should be rebuilt. Resolves
  * to `false` when nothing changed (font already loaded earlier, plain system
  * font, no `document`, or loading failed — failures are logged, never thrown).
+ *
+ * Loading a different `url` for a `family` and `weight` that already have one replaces the
+ * earlier face, so the family always resolves to the file requested last.
  */
 export async function loadLabelFont(font?: LabelFontOptions): Promise<boolean> {
   if (typeof document === 'undefined' || !document.fonts || typeof FontFace === 'undefined') {
@@ -132,18 +166,21 @@ export async function loadLabelFont(font?: LabelFontOptions): Promise<boolean> {
 
   if (font?.url) {
     const url = font.url;
+    const slot = `${name.toLowerCase()}|${weight}`;
     const key = `url:${name}|${weight}|${url}`;
-    if (registered.has(key)) return false;
+    slotWanted.set(slot, key);
+    if (isRegistered(key)) return false;
     return addFace(
       key,
       async () =>
         new FontFace(name, `url(${JSON.stringify(url)})`, { weight: String(weight) }),
+      slot,
     );
   }
 
   if (name.toLowerCase() === DEFAULT_LABEL_FONT_FAMILY.toLowerCase()) {
     const key = 'bundled:ubuntu-medium';
-    if (registered.has(key)) return false;
+    if (isRegistered(key)) return false;
     return addFace(key, async () => {
       const { UBUNTU_MEDIUM_LATIN_WOFF2_BASE64 } = await import('../fonts/ubuntuMedium');
       // A single Medium face stands in for every weight (no synthetic bold).

@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 class FakeFace {
   static created: FakeFace[] = [];
   static failLoad = false;
+  /** Holds `load()` of faces whose source string is a key here until the promise settles. */
+  static gates = new Map<string, Promise<void>>();
   constructor(
     readonly family: string,
     readonly source: string | ArrayBuffer | ArrayBufferView,
@@ -12,15 +14,23 @@ class FakeFace {
   }
   async load(): Promise<this> {
     if (FakeFace.failLoad) throw new Error('network');
+    if (typeof this.source === 'string') await FakeFace.gates.get(this.source);
     return this;
   }
 }
 
+/** Minimal FontFaceSet: remembers which faces are registered. */
+const members = new Set<unknown>();
 const fonts = {
-  add: vi.fn(),
+  add: vi.fn((face: unknown) => void members.add(face)),
+  delete: vi.fn((face: unknown) => members.delete(face)),
+  has: vi.fn((face: unknown) => members.has(face)),
   check: vi.fn<(font: string) => boolean>(() => true),
   load: vi.fn<(font: string) => Promise<unknown[]>>(async () => []),
 };
+
+const urlFont = (url: string, family = 'Brand') => ({ family, weight: 600, url });
+const source = (url: string) => `url(${JSON.stringify(url)})`;
 
 /** Fresh module instance so the "already registered" cache starts empty. */
 async function freshModule() {
@@ -31,7 +41,11 @@ async function freshModule() {
 beforeEach(() => {
   FakeFace.created = [];
   FakeFace.failLoad = false;
+  FakeFace.gates.clear();
+  members.clear();
   fonts.add.mockClear();
+  fonts.delete.mockClear();
+  fonts.has.mockClear();
   fonts.check.mockReset().mockReturnValue(true);
   fonts.load.mockReset().mockResolvedValue([]);
   vi.stubGlobal('document', { fonts });
@@ -117,6 +131,59 @@ describe('loadLabelFont', () => {
     expect(await loadLabelFont({ family: 'Nope', url: 'https://x.test/404.woff2' })).toBe(false);
     expect(warn).toHaveBeenCalled();
     expect(fonts.add).not.toHaveBeenCalled();
+  });
+
+  it('replaces the face when another URL is loaded for the same family and weight', async () => {
+    const { loadLabelFont } = await freshModule();
+
+    expect(await loadLabelFont(urlFont('https://x.test/a.woff2'))).toBe(true);
+    const [first] = FakeFace.created;
+    expect(await loadLabelFont(urlFont('https://x.test/b.woff2'))).toBe(true);
+
+    expect(FakeFace.created).toHaveLength(2);
+    expect(fonts.delete).toHaveBeenCalledWith(first);
+    expect([...members]).toEqual([FakeFace.created[1]]);
+    // Same family under another weight, or another family, is a different slot.
+    expect(await loadLabelFont({ ...urlFont('https://x.test/c.woff2'), weight: 400 })).toBe(true);
+    expect(await loadLabelFont(urlFont('https://x.test/d.woff2', 'Other'))).toBe(true);
+    expect(members.size).toBe(3);
+  });
+
+  it('loads an earlier URL again after it was replaced', async () => {
+    const { loadLabelFont } = await freshModule();
+
+    await loadLabelFont(urlFont('https://x.test/a.woff2'));
+    await loadLabelFont(urlFont('https://x.test/b.woff2'));
+    expect(await loadLabelFont(urlFont('https://x.test/a.woff2'))).toBe(true);
+
+    expect(FakeFace.created).toHaveLength(3);
+    expect(members.size).toBe(1);
+    expect([...members][0]).toBe(FakeFace.created[2]);
+  });
+
+  it('keeps the URL requested last when an older download finishes afterwards', async () => {
+    const { loadLabelFont } = await freshModule();
+    let releaseA!: () => void;
+    FakeFace.gates.set(source('https://x.test/a.woff2'), new Promise<void>((r) => (releaseA = r)));
+
+    const slowA = loadLabelFont(urlFont('https://x.test/a.woff2'));
+    const fastB = loadLabelFont(urlFont('https://x.test/b.woff2'));
+    expect(await fastB).toBe(true);
+    releaseA();
+    expect(await slowA).toBe(false);
+
+    expect(FakeFace.created).toHaveLength(2);
+    expect([...members]).toEqual([FakeFace.created[1]]);
+  });
+
+  it('reloads a font that is no longer in document.fonts', async () => {
+    const { loadLabelFont } = await freshModule();
+
+    expect(await loadLabelFont()).toBe(true);
+    expect(await loadLabelFont()).toBe(false);
+    members.clear(); // e.g. the page cleared its font set (HMR / test reset)
+    expect(await loadLabelFont()).toBe(true);
+    expect(FakeFace.created).toHaveLength(2);
   });
 
   it('asks the page font set for families without a URL', async () => {
