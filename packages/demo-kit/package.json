@@ -16,5 +16,8 @@
   },
   "dependencies": {
     "@nexgraph/core": "file:../../packages/core"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
   }
 }
