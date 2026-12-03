@@ -25,7 +25,6 @@ const CSS = `
   background: rgba(15, 18, 23, 0.86);
   color: #91a6af;
   text-decoration: none;
-  border-bottom: none;
   transition: color .15s, border-color .15s, background .15s;
 }
 .ng-project-links a:hover,
