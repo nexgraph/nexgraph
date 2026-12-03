@@ -34,6 +34,7 @@ npm install
 npm run dev             # vanilla demo — http://localhost:5140
 npm run dev:react-demo  # React demo — http://localhost:5141
 npm run ci
+npm run changelog       # regenerate CHANGELOG.md from git tags
 npm run bench           # core microbenchmarks
 ```
 
