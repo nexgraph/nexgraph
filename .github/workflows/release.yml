@@ -79,6 +79,22 @@ jobs:
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "core_version=$CORE" >> "$GITHUB_OUTPUT"
+          echo "react_version=$REACT" >> "$GITHUB_OUTPUT"
+          if [[ "$CORE" == "$VERSION" ]]; then
+            echo "publishing_core=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publishing_core=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ "$REACT" == "$VERSION" ]]; then
+            echo "publishing_react=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publishing_react=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Ensure React's core range covers this release
+        if: steps.versions.outputs.publishing_core == 'true' && steps.versions.outputs.publishing_react == 'true'
+        run: node scripts/npm-core-gate.mjs assert-range
 
       - name: Publish @nexgraph/core
         working-directory: packages/core
@@ -97,6 +113,13 @@ jobs:
             exit 0
           fi
           npm publish
+
+      - name: Wait for @nexgraph/core on npm
+        if: steps.versions.outputs.publishing_react == 'true'
+        env:
+          PUBLISHING_CORE: ${{ steps.versions.outputs.publishing_core }}
+          CORE_VERSION: ${{ steps.versions.outputs.core_version }}
+        run: node scripts/npm-core-gate.mjs wait
 
       - name: Publish @nexgraph/react
         working-directory: packages/react
