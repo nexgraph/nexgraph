@@ -80,8 +80,8 @@ main{max-width:1040px;margin:0 auto;padding:34px 28px 48px}
 .hero{padding-bottom:24px;border-bottom:1px solid var(--line)}
 h1{font-size:clamp(46px,6vw,72px);line-height:.94;letter-spacing:-.05em;font-weight:650;margin:12px 0 12px}
 .lede{font-size:16px;line-height:1.55;color:#b7c8ce;max-width:620px;margin:0}
-.cta{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:20px}
-.cta>a{display:inline-flex;align-items:center;gap:10px;padding:10px 15px;border:1px solid #31515b;border-radius:3px;font:11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink);text-decoration:none}
+.cta{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:20px;width:100%}
+.cta>a{display:inline-flex;align-items:center;gap:10px;height:40px;padding:0 15px;border:1px solid #31515b;border-radius:3px;font:11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink);text-decoration:none}
 .cta>a.primary{background:var(--cyan);border-color:var(--cyan);color:#061218;font-weight:700}
 .cta>a:hover{border-color:var(--cyan)}
 .split{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:36px;margin-top:26px;align-items:start}
@@ -101,8 +101,8 @@ pre{margin:0;padding:14px 48px 14px 14px;overflow:auto;border:1px solid var(--li
 .flavors a{display:inline-flex;align-items:center;justify-content:center;min-width:42px;padding:4px 8px;border:1px solid var(--cyan);border-radius:999px;background:rgba(89,216,232,.08);color:var(--cyan);font:10px var(--mono);letter-spacing:.08em;text-transform:uppercase;text-decoration:none;border-bottom:1px solid var(--cyan)}
 .flavors a:hover{background:var(--cyan);color:#061218}
 @media(max-width:820px){.split{grid-template-columns:1fr}}
-.social{display:flex;gap:8px;margin-left:6px}
-.social a{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--muted);text-decoration:none;border-bottom:none}
+.social{display:flex;gap:8px;margin-left:auto;align-items:center}
+.social a{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:1px solid var(--line);border-radius:3px;background:var(--surface);color:var(--muted);text-decoration:none;border-bottom:none}
 .social a:hover,.social a:focus-visible{color:var(--cyan);border-color:var(--cyan);outline:none}
 .social svg{width:16px;height:16px;fill:currentColor;display:block}
 
