@@ -1,10 +1,12 @@
 # @nexgraph/react
 
+Thin React bindings over [`@nexgraph/core`](https://www.npmjs.com/package/@nexgraph/core): mounts a WebGL2 `Renderer`, keeps options in sync after mount, and offers declarative `dataset` / `graph` props plus optional automatic `ForceLayout`.
+
 [![demo](https://img.shields.io/badge/demo-live-59d8e8?style=flat-square&labelColor=30363d)](https://nexgraph-demos.vercel.app)
 [![npm](https://img.shields.io/npm/v/@nexgraph/react?style=flat-square&color=59d8e8&labelColor=30363d)](https://www.npmjs.com/package/@nexgraph/react)
 [![license](https://img.shields.io/badge/license-MIT-6ee7b7?style=flat-square&labelColor=30363d)](https://github.com/nexgraph/nexgraph/blob/main/LICENSE)
 
-Thin React bindings over [`@nexgraph/core`](https://www.npmjs.com/package/@nexgraph/core): mounts a WebGL2 `Renderer`, keeps options in sync after mount, and offers declarative `dataset` / `graph` props plus optional automatic `ForceLayout`.
+**[Live demo →](https://nexgraph-demos.vercel.app)**
 
 Source: [github.com/nexgraph/nexgraph](https://github.com/nexgraph/nexgraph).
 
@@ -120,11 +122,6 @@ React-specific props (renderer options are in the [core README](https://www.npmj
 Exports: `NexgraphCanvas`, its prop / handle / dataset / colour-callback types, `clampOrbitDistance`, `DEFAULT_AUTO_ROTATE_SPEED`, plus selected types and constants re-exported from core. Full list: [`packages/react/src/index.ts`](https://github.com/nexgraph/nexgraph/blob/main/packages/react/src/index.ts).
 
 For a `Renderer` mounted by hand inside `useEffect`, see the [core README](https://www.npmjs.com/package/@nexgraph/core#quick-start).
-
-## Docs
-
-- [Integration guide](https://github.com/nexgraph/nexgraph/blob/main/docs/USAGE.md) — package roles and embedding sketches.
-- [React + Vite sample](https://github.com/nexgraph/nexgraph/tree/main/apps/react-demo) in the repo (`npm run dev:react-demo`).
 
 ## License
 

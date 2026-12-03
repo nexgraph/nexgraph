@@ -1,10 +1,12 @@
 # @nexgraph/core
 
+GPU-first WebGL2 graph visualization for the browser — batched node discs, chunked edges, frustum-aware draws and LOD for large graphs. Built on typed arrays and first-party shaders, not a bundled scene engine.
+
 [![demo](https://img.shields.io/badge/demo-live-59d8e8?style=flat-square&labelColor=30363d)](https://nexgraph-demos.vercel.app)
 [![npm](https://img.shields.io/npm/v/@nexgraph/core?style=flat-square&color=59d8e8&labelColor=30363d)](https://www.npmjs.com/package/@nexgraph/core)
 [![license](https://img.shields.io/badge/license-MIT-6ee7b7?style=flat-square&labelColor=30363d)](https://github.com/nexgraph/nexgraph/blob/main/LICENSE)
 
-GPU-first WebGL2 graph visualization for the browser — batched node discs, chunked edges, frustum-aware draws and LOD for large graphs. Built on typed arrays and first-party shaders, not a bundled scene engine.
+**[Live demo →](https://nexgraph-demos.vercel.app)**
 
 React bindings ship separately as [`@nexgraph/react`](https://www.npmjs.com/package/@nexgraph/react). Source: [github.com/nexgraph/nexgraph](https://github.com/nexgraph/nexgraph).
 
@@ -19,11 +21,13 @@ ESM-only, no React dependency. You need a **WebGL2** context (`canvas.getContext
 ## Features
 
 - **`Renderer`** — canvas, orbit camera, instanced node discs, chunked edges, SDF labels, LOD, optional debug overlay
-- **`GraphStore`** — typed-array positions, sizes, colours, edges and labels
-- **`ForceLayout`** — Barnes–Hut worker simulation (`FORCE_LAYOUT_DEFAULTS`, `createForceConfigPreset`)
+- **`GraphStore`** — typed-array positions, sizes, colours, edges and labels; `setNodes` / `setEdges`, partial `updatePositions` / `updateSizes`, visibility masks
+- **`ForceLayout`** — Barnes–Hut worker simulation (`FORCE_LAYOUT_DEFAULTS`, `createForceConfigPreset`), plus `setPinned` / `pin` / `unpin`
 - **`parseGraphAsync`** — JSON or CSV in a worker, typed arrays back on the main thread
 - **`PickingSystem`** — CPU ray-vs-sphere picking (no GPU readback)
 - Bundled **Ubuntu Medium** label font, swappable via `labelFont` / `setLabelFont`
+- **`carryLayoutPositions`** — keep settled world positions across a refetch by matching node labels
+- **`applyDegreeWeightFilters`**, **`computeNodeDegrees`**, **`degreeCentrality`** — visibility and degree helpers
 
 ## Quick start
 
@@ -57,9 +61,23 @@ void loadJson(
 
 Typical flow: create a `Renderer` with a DOM `parent`, fill `renderer.graph` (`setNodes` / `setEdges`) or load with `parseGraphAsync`, optionally run `ForceLayout` and push `onTick` positions into `graph.updatePositions`, then `start()`. Frame the graph with `fitToData()`. On teardown: `forceLayout.dispose()`, `renderer.dispose()`.
 
-**Controls:** left-drag rotates; right-drag or Shift-drag pans the look-at target; wheel zooms distance.
+**Controls:** left-drag rotates; right-drag or Shift-drag pans the look-at target; wheel zooms distance. The camera is not locked to the graph centroid — call `fitToData()` when you want it reframed.
 
-When `parseGraphAsync` sets `result.layoutSuggested`, wire `ForceLayout` and call `start` with `graph.positions`, `graph.edgeIndices`, counts and a `ForceConfig`.
+When `parseGraphAsync` sets `result.layoutSuggested`, wire `ForceLayout` and call `start` with `graph.positions`, `graph.edgeIndices`, counts and a `ForceConfig`:
+
+```ts
+import { ForceLayout } from '@nexgraph/core';
+
+const layout = new ForceLayout();
+layout.onTick = (positions) => renderer.graph.updatePositions(positions);
+layout.onStabilized = (positions, _iteration, viewTarget) => {
+  renderer.graph.updatePositions(positions);
+  if (viewTarget) renderer.setViewTarget(viewTarget);
+  else renderer.fitToData();
+};
+```
+
+Parsing and force simulation run in **workers** — avoid huge synchronous transforms on the main thread before handing data to `GraphStore`. Simulation stops when `alpha` cools below `alphaMin`, kinetic energy is below the quiet threshold, or `maxIterations` is reached (see `FORCE_LAYOUT_DEFAULTS`). Graphs in the millions of edges need LOD (`edgeBudget`, progressive chunks).
 
 ## Renderer options
 
@@ -143,10 +161,6 @@ await renderer.setLabelFont(); // back to the bundled Ubuntu
 A later `setLabelFont` call supersedes one still loading, including the constructor font. A font that fails to load logs a warning and labels keep the fallback stack. The atlas contains printable ASCII only. `labelOutlineColor` / `labelOutlineWidth` control the dark halo around each letter. Lower-level pieces (`loadLabelFont`, `resolveLabelFont`, `createSdfAtlas`, `DEFAULT_LABEL_FONT_FAMILY`, `DEFAULT_LABEL_FONT_WEIGHT`, `DEFAULT_LABEL_OUTLINE_WIDTH`) are exported for custom renderers.
 
 [`packages/core/src/index.ts`](https://github.com/nexgraph/nexgraph/blob/main/packages/core/src/index.ts) also exports lower-level render helpers (`NodeRenderer`, `EdgeRenderer`, GL utilities, math namespaces). Treat those as power-user APIs — they may change more often than `Renderer` / `GraphStore` / `ForceLayout`.
-
-## Docs
-
-- [Integration guide](https://github.com/nexgraph/nexgraph/blob/main/docs/USAGE.md) — package roles, embedding sketches and the demo apps.
 
 ## License
 
