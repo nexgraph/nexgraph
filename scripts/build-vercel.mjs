@@ -74,7 +74,7 @@ writeFileSync(
 <title>Nexgraph — WebGL2 graph engine</title>
 <style>
 :root{color-scheme:dark;--bg:#070d12;--surface:#0d171e;--line:#203640;--ink:#e7f0f3;--muted:#91a6af;--cyan:#59d8e8;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;--sans:"Segoe UI",Inter,system-ui,sans-serif}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 var(--sans)}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 75% 0%,#12303a 0,transparent 38%),var(--bg);color:var(--ink);font:14px/1.6 var(--sans)}
 main{max-width:1040px;margin:0 auto;padding:34px 28px 48px}
 .eyebrow,.section-label{font:11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--cyan)}
 .hero{padding-bottom:24px;border-bottom:1px solid var(--line)}
@@ -166,6 +166,21 @@ for (const button of document.querySelectorAll('.copy')) {
     setTimeout(() => { button.classList.remove('copied'); }, 1200);
   });
 }
+function useDemoBackground() {
+  document.documentElement.style.background = '#0f1217';
+  document.body.style.background = '#0f1217';
+}
+document.addEventListener('click', (event) => {
+  const link = event.target.closest('a[href^="/core/"], a[href^="/react/"]');
+  if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (link.target === '_blank') return;
+  useDemoBackground();
+});
+window.addEventListener('pageshow', (event) => {
+  if (!event.persisted) return;
+  document.documentElement.style.background = '';
+  document.body.style.background = '';
+});
 </script></body></html>
 `,
   'utf8',
