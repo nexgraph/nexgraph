@@ -1,14 +1,15 @@
 # @nexgraph/react
 
+[![npm](https://img.shields.io/npm/v/@nexgraph/react?style=flat-square&color=59d8e8&labelColor=30363d)](https://www.npmjs.com/package/@nexgraph/react)
+[![License](https://img.shields.io/badge/license-MIT-6ee7b7?style=flat-square&labelColor=30363d)](https://github.com/nexgraph/nexgraph/blob/main/LICENSE)
+
+[![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)](https://react.dev/)
+[![WebGL2](https://img.shields.io/badge/WebGL2-990000?logo=webgl&logoColor=white)](https://www.khronos.org/webgl/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
 Thin React bindings over [`@nexgraph/core`](https://www.npmjs.com/package/@nexgraph/core): mounts a WebGL2 `Renderer`, keeps options in sync after mount, and offers declarative `dataset` / `graph` props plus optional automatic `ForceLayout`.
 
-[![demo](https://img.shields.io/badge/demo-live-59d8e8?style=flat-square&labelColor=30363d)](https://nexgraph-demos.vercel.app)
-[![npm](https://img.shields.io/npm/v/@nexgraph/react?style=flat-square&color=59d8e8&labelColor=30363d)](https://www.npmjs.com/package/@nexgraph/react)
-[![license](https://img.shields.io/badge/license-MIT-6ee7b7?style=flat-square&labelColor=30363d)](https://github.com/nexgraph/nexgraph/blob/main/LICENSE)
-
-**[Live demo →](https://nexgraph-demos.vercel.app)**
-
-Source: [github.com/nexgraph/nexgraph](https://github.com/nexgraph/nexgraph).
+Demo: [nexgraph-demos.vercel.app](https://nexgraph-demos.vercel.app)
 
 ## Install
 

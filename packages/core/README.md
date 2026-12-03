@@ -1,14 +1,16 @@
 # @nexgraph/core
 
+[![npm](https://img.shields.io/npm/v/@nexgraph/core?style=flat-square&color=59d8e8&labelColor=30363d)](https://www.npmjs.com/package/@nexgraph/core)
+[![License](https://img.shields.io/badge/license-MIT-6ee7b7?style=flat-square&labelColor=30363d)](https://github.com/nexgraph/nexgraph/blob/main/LICENSE)
+
+[![WebGL2](https://img.shields.io/badge/WebGL2-990000?logo=webgl&logoColor=white)](https://www.khronos.org/webgl/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
 GPU-first WebGL2 graph visualization for the browser — batched node discs, chunked edges, frustum-aware draws and LOD for large graphs. Built on typed arrays and first-party shaders, not a bundled scene engine.
 
-[![demo](https://img.shields.io/badge/demo-live-59d8e8?style=flat-square&labelColor=30363d)](https://nexgraph-demos.vercel.app)
-[![npm](https://img.shields.io/npm/v/@nexgraph/core?style=flat-square&color=59d8e8&labelColor=30363d)](https://www.npmjs.com/package/@nexgraph/core)
-[![license](https://img.shields.io/badge/license-MIT-6ee7b7?style=flat-square&labelColor=30363d)](https://github.com/nexgraph/nexgraph/blob/main/LICENSE)
+Demo: [nexgraph-demos.vercel.app](https://nexgraph-demos.vercel.app)
 
-**[Live demo →](https://nexgraph-demos.vercel.app)**
-
-React bindings ship separately as [`@nexgraph/react`](https://www.npmjs.com/package/@nexgraph/react). Source: [github.com/nexgraph/nexgraph](https://github.com/nexgraph/nexgraph).
+A React wrapper is published as [`@nexgraph/react`](https://www.npmjs.com/package/@nexgraph/react).
 
 ## Install
 
@@ -16,7 +18,7 @@ React bindings ship separately as [`@nexgraph/react`](https://www.npmjs.com/pack
 npm install @nexgraph/core
 ```
 
-ESM-only, no React dependency. You need a **WebGL2** context (`canvas.getContext('webgl2')`) and a bundler that resolves **workers** for parsing and force layout (Vite and webpack 5 work out of the box).
+ESM-only. You need a **WebGL2** context (`canvas.getContext('webgl2')`) and a bundler that resolves **workers** for parsing and force layout (Vite and webpack 5 work out of the box).
 
 ## Features
 
@@ -136,7 +138,6 @@ layout.onStabilized = (positions, _iteration, viewTarget) => {
 };
 ```
 
-`NexgraphCanvas` does this wiring itself.
 
 ## Label font
 

@@ -1,13 +1,16 @@
 # Nexgraph
 
-GPU-first WebGL2 graph visualization for the browser. TypedArrays in, batched draws out; worker parsers and force layout; SDF labels with a bundled font you can swap; a React binding when you want one.
-
-[![demo](https://img.shields.io/badge/demo-live-59d8e8?style=flat-square&labelColor=30363d)](https://nexgraph-demos.vercel.app)
 [![npm core](https://img.shields.io/npm/v/@nexgraph/core?style=flat-square&color=59d8e8&labelColor=30363d&label=%40nexgraph%2Fcore)](https://www.npmjs.com/package/@nexgraph/core)
 [![npm react](https://img.shields.io/npm/v/@nexgraph/react?style=flat-square&color=59d8e8&labelColor=30363d&label=%40nexgraph%2Freact)](https://www.npmjs.com/package/@nexgraph/react)
-[![license](https://img.shields.io/badge/license-MIT-6ee7b7?style=flat-square&labelColor=30363d)](./LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-6ee7b7?style=flat-square&labelColor=30363d)](./LICENSE)
 
-**[Live demo →](https://nexgraph-demos.vercel.app)**
+[![WebGL2](https://img.shields.io/badge/WebGL2-990000?logo=webgl&logoColor=white)](https://www.khronos.org/webgl/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)](https://react.dev/)
+
+GPU-first WebGL2 graph visualization for the browser. TypedArrays in, batched draws out; worker parsers and force layout; SDF labels with a bundled font you can swap; a React binding when you want one.
+
+Demo: [nexgraph-demos.vercel.app](https://nexgraph-demos.vercel.app)
 
 ## Install
 
