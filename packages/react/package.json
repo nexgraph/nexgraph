@@ -10,6 +10,11 @@
     "nexgraph"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nexgraph/nexgraph.git",
+    "directory": "packages/react"
+  },
   "sideEffects": false,
   "type": "module",
   "exports": {

@@ -12,6 +12,11 @@
     "gpu"
   ],
   "license": "MIT AND Ubuntu-font-1.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nexgraph/nexgraph.git",
+    "directory": "packages/core"
+  },
   "sideEffects": false,
   "type": "module",
   "exports": {

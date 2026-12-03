@@ -1,0 +1,117 @@
+# Publish @nexgraph/core and @nexgraph/react with npm Trusted Publishing (OIDC).
+# Provenance is generated automatically; no NPM_TOKEN is used.
+# Docs: https://docs.npmjs.com/trusted-publishers/
+#       https://docs.npmjs.com/generating-provenance-statements/
+#
+# Before the first run, add a GitHub Actions trusted publisher on npmjs.com
+# for each package (see the pull request / commit notes). The workflow
+# filename must be entered as release.yml.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish, e.g. v0.1.4'
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: npm-release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
+      - name: Update npm for trusted publishing
+        run: npm install -g npm@^11.5.1
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check, lint and test
+        run: npm run ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Verify tag matches package versions
+        id: versions
+        env:
+          EVENT_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          TAG="${EVENT_TAG#refs/tags/}"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([+.-].*)?$ ]]; then
+            echo "Expected a v*.*.* tag, got: $TAG"
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+          CORE="$(node -p "require('./packages/core/package.json').version")"
+          REACT="$(node -p "require('./packages/react/package.json').version")"
+          echo "Tag $TAG -> $VERSION (core=$CORE, react=$REACT)"
+          if [[ "$CORE" != "$VERSION" && "$REACT" != "$VERSION" ]]; then
+            echo "Neither @nexgraph/core@$CORE nor @nexgraph/react@$REACT matches tag $TAG"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Publish @nexgraph/core
+        working-directory: packages/core
+        env:
+          RELEASE_VERSION: ${{ steps.versions.outputs.version }}
+        run: |
+          set -euo pipefail
+          NAME="$(node -p 'require("./package.json").name')"
+          VERSION="$(node -p 'require("./package.json").version')"
+          if [[ "$VERSION" != "$RELEASE_VERSION" ]]; then
+            echo "Skipping $NAME@$VERSION (tag is v$RELEASE_VERSION)"
+            exit 0
+          fi
+          if npm view "$NAME@$VERSION" version >/dev/null 2>&1; then
+            echo "Skipping $NAME@$VERSION (already on npm)"
+            exit 0
+          fi
+          npm publish
+
+      - name: Publish @nexgraph/react
+        working-directory: packages/react
+        env:
+          RELEASE_VERSION: ${{ steps.versions.outputs.version }}
+        run: |
+          set -euo pipefail
+          NAME="$(node -p 'require("./package.json").name')"
+          VERSION="$(node -p 'require("./package.json").version')"
+          if [[ "$VERSION" != "$RELEASE_VERSION" ]]; then
+            echo "Skipping $NAME@$VERSION (tag is v$RELEASE_VERSION)"
+            exit 0
+          fi
+          if npm view "$NAME@$VERSION" version >/dev/null 2>&1; then
+            echo "Skipping $NAME@$VERSION (already on npm)"
+            exit 0
+          fi
+          npm publish
