@@ -105,7 +105,7 @@ Published `@nexgraph/core@0.1.4` and `@nexgraph/react@0.1.4`.
 - Shared demo kit and mirrored Vercel showcase ([9730967](https://github.com/nexgraph/nexgraph/commit/97309673bd77d6817832ac999c306945ba897cc2))
 - Demo on 5140, react-demo on 5141 (strictPort) so they do not clash with other local apps ([42e786d](https://github.com/nexgraph/nexgraph/commit/42e786dcb5bbbf74c09e88022b82224ed02663a1))
 
-### Core
+### Infra
 
 - Build before tests in release workflow ([4085e53](https://github.com/nexgraph/nexgraph/commit/4085e53c06644e413300789b238a84f4b79ba094))
 - Make react publish wait for core ([69ddcc1](https://github.com/nexgraph/nexgraph/commit/69ddcc168f91bd3471b83ca391e11499b23d655f))
@@ -197,7 +197,7 @@ Published `@nexgraph/core@0.1.0` and `@nexgraph/react@0.1.0`.
 - Add MIT License to all packages and update package.json files to include license information ([63c39ac](https://github.com/nexgraph/nexgraph/commit/63c39ac0b342d01a862cbacd2b451f62c1da084e))
 - Initialize project structure with essential configuration files and demo application. Added .gitignore, .prettierignore, and .prettierrc for code formatting ([8ba6092](https://github.com/nexgraph/nexgraph/commit/8ba6092030771b73c183066c25c13c886b7988be))
 
-### Core
+### Infra
 
 - Enhance Kortex monorepo with React integration by adding `@kortex/react-demo` app, including Vite setup, sample graph implementation, and ESLint configuration ([0952be8](https://github.com/nexgraph/nexgraph/commit/0952be83cedc27feadee615c50556b92c6d2064c))
 - Initialize project structure with essential configuration files and demo application. Added .gitignore, .prettierignore, and .prettierrc for code formatting ([8ba6092](https://github.com/nexgraph/nexgraph/commit/8ba6092030771b73c183066c25c13c886b7988be))

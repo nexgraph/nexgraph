@@ -40,7 +40,7 @@ const SECTIONS = [
   { id: 'react', heading: '### `@nexgraph/react`', always: true },
   { id: 'docs', heading: '### Docs', always: false },
   { id: 'demo', heading: '### Demo', always: false },
-  { id: 'infra', heading: '### Core', always: false },
+  { id: 'infra', heading: '### Infra', always: false },
 ];
 
 function git(args) {
